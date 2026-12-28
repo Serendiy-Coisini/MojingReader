@@ -97,7 +97,7 @@ fun GlobalThemePage(
 ) {
     // Derive values directly from styleConfig (reactive state)
     val textSize = styleConfig.textSize
-    val pageAnim = styleConfig.pageAnim
+    val pageAnim = if (ReadStyleResolver.isEInkMode) styleConfig.pageAnimEInk else styleConfig.pageAnim
     val pageAnimSpeed = styleConfig.pageAnimSpeed
     val styleSelect = styleConfig.styleSelect
     val shareLayout = styleConfig.shareLayout
@@ -509,7 +509,7 @@ fun StyleCard(
         }
     )
     val name = config.name.ifBlank { stringResource(R.string.text_bg_style) }
-    val bgPath = ReadStyleResolver.backgroundPath(bgType, bgValue)
+    val bgPath = ReadStyleResolver.previewBackgroundModel(bgType, bgValue)
 
     NormalCard(
         modifier = modifier,

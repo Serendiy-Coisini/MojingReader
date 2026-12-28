@@ -1625,7 +1625,7 @@ class ReadBookViewModel(
             }
 
             is ReadBookIntent.PageAnimChanged -> {
-                _effects.tryEmit(ReadBookEffect.PageAnimChanged)
+                refreshFromReadBook(); rebuildReadConfigSnapshots(); _effects.tryEmit(ReadBookEffect.PageAnimChanged)
             }
 
             is ReadBookIntent.DownloadChapters -> cacheDelegate.downloadRange(intent.start, intent.end)
@@ -1975,7 +1975,7 @@ class ReadBookViewModel(
             textColorEInk = dur.getTextColorEInk(),
             textFont = config.textFont,
             titleFont = config.titleFont,
-            pageAnim = actualConfig.getPageAnim(),
+            pageAnim = actualConfig.getPageAnim(), bookPageAnim = ReadBook.book?.config?.pageAnim,
             pageAnimEInk = actualConfig.getPageAnimEInk(),
             pageAnimSpeed = actualConfig.getPageAnimSpeed(),
             shareLayout = config.shareLayout,

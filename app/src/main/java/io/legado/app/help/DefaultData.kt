@@ -1,6 +1,7 @@
 package io.legado.app.help
 
 import io.legado.app.data.appDb
+import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.DictRule
 import io.legado.app.data.entities.HttpTTS
 import io.legado.app.data.entities.KeyboardAssist
@@ -41,6 +42,11 @@ object DefaultData {
                 LocalConfig::markRssSourcesUpToDate
             )
             migrate(LocalConfig.needUpDictRule, ::importDefaultDictRules, LocalConfig::markDictRuleUpToDate)
+            migrate(
+                LocalConfig.needUpBookSources,
+                ::importDefaultBookSources,
+                LocalConfig::markBookSourcesUpToDate
+            )
         }.onError {
             it.printOnDebug()
         }
@@ -48,7 +54,8 @@ object DefaultData {
 
     private val hasPendingMigration: Boolean
         get() = LocalConfig.needUpHttpTTS || LocalConfig.needUpTxtTocRule ||
-                LocalConfig.needUpRssSources || LocalConfig.needUpDictRule
+                LocalConfig.needUpRssSources || LocalConfig.needUpDictRule ||
+                LocalConfig.needUpBookSources
 
     private fun migrate(needed: Boolean, import: () -> Unit, mark: () -> Unit) {
         if (!needed) return
@@ -99,6 +106,14 @@ object DefaultData {
                 .readBytes()
         )
         GSON.fromJsonArray<RssSource>(json).getOrDefault(emptyList())
+    }
+
+    val bookSources: List<BookSource> by lazy {
+        val json = String(
+            appCtx.assets.open("defaultData/bookSources.json")
+                .readBytes()
+        )
+        GSON.fromJsonArray<BookSource>(json).getOrDefault(emptyList())
     }
 
     val coverRule: BookCover.CoverRule by lazy {
@@ -155,6 +170,14 @@ object DefaultData {
             if (existing.urlRule == urlRule) appDb.dictRuleDao.deleteByName(name)
         }
         appDb.dictRuleDao.insert(*dictRules.toTypedArray())
+    }
+
+    fun importDefaultBookSources() {
+        val existing = appDb.bookSourceDao.all.mapTo(hashSetOf()) { it.bookSourceUrl }
+        val toInsert = bookSources.filter { it.bookSourceUrl.isNotBlank() && it.bookSourceUrl !in existing }
+        if (toInsert.isNotEmpty()) {
+            appDb.bookSourceDao.insert(*toInsert.toTypedArray())
+        }
     }
 
 }

@@ -31,6 +31,7 @@ class DefaultAssetPathsTest {
         assertTrue(DefaultData.rssSources.isEmpty())
         assertNotNull(DefaultData.coverRule)
         assertTrue(DefaultData.dictRules.isNotEmpty())
+        assertTrue(DefaultData.bookSources.isNotEmpty())
         assertTrue(DefaultData.keyboardAssists.isNotEmpty())
         assertTrue(DirectLinkUpload.defaultRules.isNotEmpty())
     }

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import io.legado.app.R
 import io.legado.app.help.DefaultData
+import io.legado.app.help.config.ReadStyleResolver
 import io.legado.app.ui.book.read.ConfigUpdate
 import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.ui.book.read.ReadBookStyleConfig
@@ -76,8 +77,10 @@ fun BgTextConfigSheet(
     val nightBgColor = if (styleConfig.bgTypeNight == 0) {
         runCatching { styleConfig.bgStrNight.toColorInt() }.getOrDefault(0xFF000000.toInt())
     } else 0
-    val dayBgImage = if (styleConfig.bgType != 0) styleConfig.bgStr else null
-    val nightBgImage = if (styleConfig.bgTypeNight != 0) styleConfig.bgStrNight else null
+    val dayBgImage = ReadStyleResolver.previewBackgroundModel(styleConfig.bgType, styleConfig.bgStr)
+        ?: styleConfig.bgStr.takeIf { styleConfig.bgType != 0 && it.isNotBlank() }
+    val nightBgImage = ReadStyleResolver.previewBackgroundModel(styleConfig.bgTypeNight, styleConfig.bgStrNight)
+        ?: styleConfig.bgStrNight.takeIf { styleConfig.bgTypeNight != 0 && it.isNotBlank() }
 
     var showColorPicker by remember { mutableStateOf(false) }
     var colorPickerIsNight by remember { mutableStateOf(false) }
@@ -161,6 +164,7 @@ fun BgTextConfigSheet(
                 title = stringResource(R.string.bg_image),
                 dayBgImage = dayBgImage,
                 nightBgImage = nightBgImage,
+                defaultExpanded = true,
                 onClickImage = { isNight ->
                     onSelectImageForMode(isNight)
                 },

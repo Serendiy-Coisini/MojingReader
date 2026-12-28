@@ -60,6 +60,17 @@ object ReaderAndroidPaintFactory {
                     path.toUri().path?.let { File(it).takeIf(File::isFile) }
                         ?.let { Typeface.Builder(it).build() }
                 path.isNotBlank() && File(path).isFile -> Typeface.Builder(File(path)).build()
+                path.isNotBlank() -> {
+                    val fileName = File(path).name
+                    val privateFile = appCtx.getExternalFilesDir(null)
+                        ?.let { File(it, "font/$fileName") }
+                        ?.takeIf(File::isFile)
+                    if (privateFile != null) {
+                        Typeface.Builder(privateFile).build()
+                    } else {
+                        Typeface.createFromAsset(appCtx.assets, "font/$fileName")
+                    }
+                }
                 else -> null
             }
         }.getOrNull() ?: Typeface.create(family, Typeface.NORMAL)

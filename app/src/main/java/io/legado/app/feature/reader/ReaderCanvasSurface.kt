@@ -412,8 +412,15 @@ fun ReaderCanvasSurface(
     // 效应消费——据此区分"自己跨页"与"外部换窗"，后者才把滚动偏移归零。
     var scrollOwnCrossing by remember { mutableStateOf(false) }
     var autoRevealPx by remember { mutableFloatStateOf(0f) }
-    var autoPageRemainingMillis by remember(current.id, autoReadSpeedSeconds) {
+    var autoPageRemainingMillis by remember {
         mutableLongStateOf(ReaderAutoPagePolicy.pageDurationMillis(autoReadSpeedSeconds))
+    }
+    var autoPageTrackedId by remember { mutableStateOf(current.id) }
+    var autoPageTrackedSpeed by remember { mutableIntStateOf(autoReadSpeedSeconds) }
+    if (autoPageTrackedId != current.id || autoPageTrackedSpeed != autoReadSpeedSeconds) {
+        autoPageTrackedId = current.id
+        autoPageTrackedSpeed = autoReadSpeedSeconds
+        autoPageRemainingMillis = ReaderAutoPagePolicy.pageDurationMillis(autoReadSpeedSeconds)
     }
     // 连续滚动动画运行标志（fling / 点击滚动步距）。旧 View 的
     // `ScrollPageDelegate.onAnimStart/Stop` 会 `autoPager.pause()/resume()`：两者同时写
@@ -930,36 +937,27 @@ fun ReaderCanvasSurface(
         transitionMode,
         isEInkMode,
         scrollMotionActive,
-        current.id,
         textSelection,
     ) {
+        autoRevealPx = 0f
         if (!autoPageActive) {
-            autoRevealPx = 0f
             autoPageRemainingMillis = ReaderAutoPagePolicy.pageDurationMillis(autoReadSpeedSeconds)
             return@LaunchedEffect
         }
-        if (autoPagePaused) return@LaunchedEffect
-        // 滚动动画期间挂起：对照旧 View 的 ReadView.onScrollAnimStart/Stop →
-        // autoPager.pause()/resume()，避免 fling / 点击步距与自动滚屏叠加。
-        if (scrollMotionActive) return@LaunchedEffect
-        if (ReaderAutoPagePolicy.visualMode(isEInkMode) == ReaderAutoPageVisualMode.DISCRETE) {
-            // 旧 `AutoPager` 的电子墨水分支：`pause()` 只 removeCallbacks，`resume()` 重新
-            // `postDelayed(this, autoReadSpeed * 1000L)` —— **整段重新计时**，不保留剩余时间。
-            autoRevealPx = 0f
-            delay(autoPageRemainingMillis)
-            autoPageRemainingMillis = ReaderAutoPagePolicy.pageDurationMillis(autoReadSpeedSeconds)
-            if (!canTurn(ReaderTurnDirection.NEXT)) latestAutoPageStop() else latestNextPage()
-            return@LaunchedEffect
-        }
-        var previousFrame = withFrameNanos { it }
-        while (true) {
-            val frame = withFrameNanos { it }
-            val elapsedMs = (frame - previousFrame) / 1_000_000f
-            previousFrame = frame
-            if (transitionMode == ReaderTransitionMode.SCROLL) {
+        if (autoPagePaused || textSelection != null) return@LaunchedEffect
+        if (transitionMode == ReaderTransitionMode.SCROLL) {
+            // 滚动模式自动翻页：与手动滚动翻页一致的逐帧连续平滑滚屏，跨页无缝衔接，不整页跳变。
+            // 手动 fling / 点击滚动步距期间临时挂起，避免双倍速度叠加。
+            if (scrollMotionActive) return@LaunchedEffect
+            var previousFrame = withFrameNanos { it }
+            while (true) {
+                val frame = withFrameNanos { it }
+                val elapsedMs = ((frame - previousFrame) / 1_000_000f).coerceIn(0f, 100f)
+                previousFrame = frame
+                if (elapsedMs <= 0f) continue
                 val window = currentPageWindow()
                 val page = window.current ?: continue
-                val viewport = page.scrollViewportExtentPx()
+                val viewport = page.scrollViewportExtentPx().coerceAtLeast(1f)
                 val delta = viewport /
                     ReaderAutoPagePolicy.pageDurationMillis(autoReadSpeedSeconds).toFloat() * elapsedMs
                 val result = ReaderScrollPolicy.apply(
@@ -967,28 +965,54 @@ fun ReaderCanvasSurface(
                     -delta,
                     window.previous?.scrollExtentPx ?: 0f,
                     page.scrollExtentPx,
-                    page.scrollViewportExtentPx(),
+                    viewport,
                     ReaderPageNavigator.canTurnPrevious(window, latestHasPreviousChapter()),
                     ReaderPageNavigator.canTurnNext(window, latestHasNextChapter())
                 )
                 applyScrollResult(result, window)
-                // 滚动模式到书末不自动关闭自动翻页：旧 View 的 AutoPager.computeOffset 在
-                // isScroll 分支只把累计偏移交给 curPage.scroll() 钳制，"失败即 stop"这条
-                // 路径只存在于分页模式的 progress >= height 分支。这里同样保持开关开启态，
-                // 由用户停止，避免翻到书末自动阅读被悄悄关掉。
-            } else {
-                val viewport = current.heightPx.toFloat().coerceAtLeast(1f)
-                val delta = viewport /
-                    ReaderAutoPagePolicy.pageDurationMillis(autoReadSpeedSeconds).toFloat() * elapsedMs
-                autoRevealPx += delta
-                if (autoRevealPx >= viewport) {
-                    if (!canTurn(ReaderTurnDirection.NEXT)) {
-                        latestAutoPageStop()
-                        break
-                    }
-                    latestNextPage()
-                    autoRevealPx = 0f
+            }
+        } else if (!ReaderAutoPagePolicy.shouldAnimatePagedTurn(isEInkMode, transitionMode)) {
+            // 显式选择「无动画」或开启「全局电纸书模式」：倒计时结束后无动画翻页。
+            while (true) {
+                pageMotionJob?.join()
+                delay(autoPageRemainingMillis.coerceAtLeast(16L))
+                autoPageRemainingMillis = ReaderAutoPagePolicy.pageDurationMillis(autoReadSpeedSeconds)
+                if (!canTurn(ReaderTurnDirection.NEXT)) {
+                    latestAutoPageStop()
+                    break
                 }
+                latestNextPage()
+                withFrameNanos { }
+            }
+        } else {
+            // 分页动画模式（覆盖 / 滑动 / 仿真 / iOS卷曲 / Google卷曲 / 视差 / 渐变）：
+            // 按页停留时长精确倒计时（暂停恢复保留剩余时间），到时调用 tapPageTurn 播放所选翻页动画。
+            while (true) {
+                if (pageMotionJob?.isActive == true) {
+                    pageMotionJob?.join()
+                    withFrameNanos { }
+                }
+                var previousFrame = withFrameNanos { it }
+                while (autoPageRemainingMillis > 0L) {
+                    val frame = withFrameNanos { it }
+                    val elapsedMs = ((frame - previousFrame) / 1_000_000L).coerceIn(0L, 100L)
+                    previousFrame = frame
+                    if (pageMotionJob?.isActive == true) {
+                        pageMotionJob?.join()
+                        autoPageRemainingMillis = ReaderAutoPagePolicy.pageDurationMillis(autoReadSpeedSeconds)
+                        previousFrame = withFrameNanos { it }
+                        continue
+                    }
+                    autoPageRemainingMillis = (autoPageRemainingMillis - elapsedMs).coerceAtLeast(0L)
+                }
+                autoPageRemainingMillis = ReaderAutoPagePolicy.pageDurationMillis(autoReadSpeedSeconds)
+                if (!canTurn(ReaderTurnDirection.NEXT)) {
+                    latestAutoPageStop()
+                    break
+                }
+                tapPageTurn(ReaderTurnDirection.NEXT)
+                pageMotionJob?.join()
+                withFrameNanos { }
             }
         }
     }
@@ -1846,7 +1870,7 @@ fun ReaderCanvasSurface(
                 )
             }
         }
-        if (transitionMode != ReaderTransitionMode.SCROLL && autoPageActive) {
+        if (transitionMode != ReaderTransitionMode.SCROLL && autoPageActive && autoRevealPx > 0f) {
             // 自动翻页的"下一页揭示"，对照旧 `AutoPager.onDraw`：
             // `canvasRecorder.recordIfNeeded(readView.nextPage)` 只录一次，之后每帧只有
             // `withClip` + `draw` + 1px 指示线。这里把下一页录进快照层，`autoRevealPx`

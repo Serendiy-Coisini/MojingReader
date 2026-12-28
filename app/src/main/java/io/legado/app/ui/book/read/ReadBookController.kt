@@ -2607,6 +2607,19 @@ class ReadBookController(
             }
             is ReadBookEffect.UpSystemUiVisibility -> upSystemUiVisibility()
             is ReadBookEffect.PageAnimChanged -> {
+                ReadBook.saveRead()
+                layoutController.viewport.value?.let { viewport ->
+                    ReadBook.publishReaderPaginationEnvironment(
+                        widthPx = viewport.widthPx,
+                        heightPx = viewport.heightPx,
+                        style = LegacyReaderPaginationStyleFactory.create(),
+                        contentPaddingLeftPx = viewport.contentPadding.left,
+                        contentPaddingTopPx = viewport.contentPadding.top,
+                        contentPaddingRightPx = viewport.contentPadding.right,
+                        contentPaddingBottomPx = viewport.contentPadding.bottom,
+                    )
+                }
+                rebuildDirectReaderPages()
                 ReadBook.loadContent(false)
             }
 
@@ -3456,6 +3469,7 @@ private fun ConfigUpdateAction.invalidatesDirectReaderPages(): Boolean = when (t
     ConfigUpdateAction.UpdateContent,
     ConfigUpdateAction.UpdateChapterStyle,
     ConfigUpdateAction.InvalidateTextPage,
+    ConfigUpdateAction.UpdatePageAnim,
     ConfigUpdateAction.UpdateLayout -> true
     ConfigUpdateAction.UpdateSystemUi,
     ConfigUpdateAction.UpdateBackground,
@@ -3464,8 +3478,7 @@ private fun ConfigUpdateAction.invalidatesDirectReaderPages(): Boolean = when (t
     ConfigUpdateAction.RefreshInlineImages,
     ConfigUpdateAction.RebuildWholeBookPageIndex,
     ConfigUpdateAction.UpdateWholeBookPageDemand,
-    ConfigUpdateAction.SubmitRenderTask,
-    ConfigUpdateAction.UpdatePageAnim -> false
+    ConfigUpdateAction.SubmitRenderTask -> false
 }
 
 data class ReaderBackgroundState(

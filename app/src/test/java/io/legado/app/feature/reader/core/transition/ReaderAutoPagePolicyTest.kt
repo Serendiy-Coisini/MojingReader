@@ -8,6 +8,33 @@ class ReaderAutoPagePolicyTest {
     fun `e ink uses discrete page changes while normal displays reveal progressively`() {
         assertEquals(ReaderAutoPageVisualMode.DISCRETE, ReaderAutoPagePolicy.visualMode(true))
         assertEquals(ReaderAutoPageVisualMode.PROGRESSIVE, ReaderAutoPagePolicy.visualMode(false))
+        assertEquals(
+            ReaderAutoPageVisualMode.PROGRESSIVE,
+            ReaderAutoPagePolicy.visualMode(isEInkGlobalMode = true, transitionMode = ReaderTransitionMode.SCROLL),
+        )
+        assertEquals(
+            ReaderAutoPageVisualMode.DISCRETE,
+            ReaderAutoPagePolicy.visualMode(isEInkGlobalMode = true, transitionMode = ReaderTransitionMode.COVER),
+        )
+    }
+
+    @Test
+    fun `paged auto turn plays selected animation unless global eink or none`() {
+        val animatedModes = listOf(
+            ReaderTransitionMode.COVER,
+            ReaderTransitionMode.SLIDE,
+            ReaderTransitionMode.SIMULATION,
+            ReaderTransitionMode.IOS_CURL,
+            ReaderTransitionMode.GOOGLE_CURL,
+            ReaderTransitionMode.PARALLAX,
+            ReaderTransitionMode.FADE,
+        )
+        animatedModes.forEach { mode ->
+            assertEquals("mode=$mode should animate", true, ReaderAutoPagePolicy.shouldAnimatePagedTurn(false, mode))
+            assertEquals("mode=$mode in global eink should not animate", false, ReaderAutoPagePolicy.shouldAnimatePagedTurn(true, mode))
+        }
+        assertEquals(false, ReaderAutoPagePolicy.shouldAnimatePagedTurn(false, ReaderTransitionMode.NONE))
+        assertEquals(false, ReaderAutoPagePolicy.shouldAnimatePagedTurn(false, ReaderTransitionMode.SCROLL))
     }
 
     @Test

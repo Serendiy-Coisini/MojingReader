@@ -36,6 +36,7 @@ class DefaultDataMigrationMarkTest {
             assertTrue(LocalConfig.needUpTxtTocRule)
             assertTrue(LocalConfig.needUpRssSources)
             assertTrue(LocalConfig.needUpDictRule)
+            assertTrue(LocalConfig.needUpBookSources)
         }
     }
 
@@ -45,11 +46,13 @@ class DefaultDataMigrationMarkTest {
         LocalConfig.markTxtTocRuleUpToDate()
         LocalConfig.markRssSourcesUpToDate()
         LocalConfig.markDictRuleUpToDate()
+        LocalConfig.markBookSourcesUpToDate()
 
         assertFalse(LocalConfig.needUpHttpTTS)
         assertFalse(LocalConfig.needUpTxtTocRule)
         assertFalse(LocalConfig.needUpRssSources)
         assertFalse(LocalConfig.needUpDictRule)
+        assertFalse(LocalConfig.needUpBookSources)
     }
 
     @Test
@@ -61,5 +64,6 @@ class DefaultDataMigrationMarkTest {
         assertTrue(LocalConfig.needUpHttpTTS)
         assertTrue(LocalConfig.needUpTxtTocRule)
         assertTrue(LocalConfig.needUpRssSources)
+        assertTrue(LocalConfig.needUpBookSources)
     }
 }

@@ -11,7 +11,8 @@ import io.legado.app.utils.listFileDocs
 import io.legado.app.utils.treeChildren
 import java.io.File
 
-private val fontFileRegex = Regex("(?i).*\\.[ot]tf")
+private val fontFileRegex = Regex("(?i).*\\.(ttf|otf|ttc)")
+private val bundledUiOnlyFonts = setOf("number.ttf")
 
 /** 是否是受支持的字体文件名。 */
 fun isFontFileName(name: String): Boolean = name.matches(fontFileRegex)
@@ -79,7 +80,27 @@ data class FontScanResult(
  * 应用私有字体目录始终参与列表，因为「导入字体」的结果就放在那里，
  * 否则用户配置了字体文件夹之后就再也看不到导入的字体。
  */
+fun ensureBundledFontsInstalled(context: Context) {
+    val dir = fontDir(context) ?: return
+    if (!dir.isDirectory && !dir.mkdirs()) return
+    val assetFonts = runCatching { context.assets.list("font").orEmpty() }.getOrDefault(emptyArray())
+    for (name in assetFonts) {
+        if (name in bundledUiOnlyFonts || !isFontFileName(name)) continue
+        val target = File(dir, name)
+        if (target.isFile && target.length() > 0L) continue
+        runCatching {
+            context.assets.open("font/$name").use { input ->
+                target.outputStream().use(input::copyTo)
+            }
+        }.onFailure {
+            target.delete()
+            AppLog.put("释放内置字体失败: $name", it)
+        }
+    }
+}
+
 fun scanFontFiles(context: Context, folderUri: Uri?): FontScanResult {
+    ensureBundledFontsInstalled(context)
     val privateFonts = fontDir(context)?.listFileDocs { isFontFileName(it.name) }.orEmpty()
     if (folderUri == null) {
         return FontScanResult(privateFonts, FontFolderRead.NotConfigured)

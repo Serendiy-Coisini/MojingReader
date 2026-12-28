@@ -100,6 +100,7 @@ data class ReadBookStyleConfig(
     // Page anim
     val pageAnim: Int = 0,
     val pageAnimEInk: Int = 4,
+    val bookPageAnim: Int? = null,
     // 翻页速度挡位 0:极速 1:快速 2:适中(默认) 3:优雅，取值与时长见 ReaderPageTurnSpeed
     val pageAnimSpeed: Int = 2,
     // Layout

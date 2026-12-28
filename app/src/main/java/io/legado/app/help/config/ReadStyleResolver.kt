@@ -106,6 +106,12 @@ object ReadStyleResolver {
         return backgroundPath(bgType, bgStr)
     }
 
+    fun previewBackgroundModel(bgType: Int, bgStr: String): String? = when (bgType) {
+        1 -> bgStr.takeIf { it.isNotBlank() }?.let { "file:///android_asset/bg/$it" }
+        2 -> backgroundPath(bgType, bgStr)
+        else -> null
+    }
+
     fun backgroundPath(bgType: Int, bgStr: String): String? {
         if (bgType != 2) {
             return null

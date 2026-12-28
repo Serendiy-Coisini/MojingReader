@@ -211,6 +211,7 @@ fun ReadBookRouteScreen(
     val appUiConfiguration = LocalAppUiConfiguration.current
     val isDarkTheme = appUiConfiguration.isDarkTheme
     val isEInkMode = appUiConfiguration.isEInkTheme
+    val isEInkGlobalMode = appUiConfiguration.appShell.eInkGlobalMode
     val eyeProtectionActive = rememberEyeProtectionActive(
         enabled = state.eyeProtection.enabled,
         autoNight = state.eyeProtection.autoNight,
@@ -319,7 +320,7 @@ fun ReadBookRouteScreen(
         uri?.let { viewModel.onIntent(ReadBookIntent.ReadStyleImageSelected(it)) }
     }
 
-    var pendingReadStyleImageIsNight by remember { mutableStateOf(false) }
+    var pendingReadStyleImageIsNight by rememberSaveable { mutableStateOf(false) }
     val readStyleImagePickerForMode = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -717,7 +718,20 @@ fun ReadBookRouteScreen(
             // 一律让出根层，否则每个翻页帧都要重画一次未压缩的全屏背景位图；画布不可见
             // （首个可读页之前、退出之后）仍由根层兜底。
             val readerCanvasVisible = hasReadablePage
-            val readerTransitionMode = ReaderTransitionMode.fromPageAnim(controller.pageAnim)
+            val configuredPageAnim = state.styleConfig.bookPageAnim?.takeIf { it >= 0 }
+                ?: if (state.book?.let { it.type and io.legado.app.constant.BookType.image > 0 } == true) {
+                    io.legado.app.constant.PageAnim.scrollPageAnim
+                } else if (isEInkMode) {
+                    state.styleConfig.pageAnimEInk
+                } else {
+                    state.styleConfig.pageAnim
+                }
+            val readerTransitionMode = ReaderTransitionMode.fromPageAnim(
+                io.legado.app.constant.PageAnim.resolveEffectivePageAnim(
+                    configuredPageAnim = configuredPageAnim,
+                    eInkGlobalMode = isEInkGlobalMode,
+                )
+            )
             if (!readerCanvasVisible && usesImageBackground) {
                 // 归因用：成对 marker 夹住子树，其间隔即该子树的组合耗时（都在
                 // `Compose:recompose` 之内）。子系统不用 tracing 时 marker 是空操作。
@@ -801,7 +815,7 @@ fun ReadBookRouteScreen(
                 autoPageActive = state.isAutoPage,
                 autoPagePaused = state.menuVisible,
                 autoReadSpeedSeconds = readPreferences.autoReadSpeed,
-                isEInkMode = isEInkMode,
+                isEInkMode = isEInkGlobalMode,
                 onAutoPageStop = controller::stopAutoPage,
                 onShowSelectionMenu = controller::showComposeTextActionMenu,
                 onDismissSelectionMenu = controller::dismissTextActionMenu,

@@ -10,6 +10,24 @@ object ReaderAutoPagePolicy {
     fun visualMode(isEInkMode: Boolean): ReaderAutoPageVisualMode =
         if (isEInkMode) ReaderAutoPageVisualMode.DISCRETE else ReaderAutoPageVisualMode.PROGRESSIVE
 
+    fun visualMode(
+        isEInkGlobalMode: Boolean,
+        transitionMode: ReaderTransitionMode,
+    ): ReaderAutoPageVisualMode =
+        if (isEInkGlobalMode && transitionMode != ReaderTransitionMode.SCROLL) {
+            ReaderAutoPageVisualMode.DISCRETE
+        } else {
+            ReaderAutoPageVisualMode.PROGRESSIVE
+        }
+
+    fun shouldAnimatePagedTurn(
+        isEInkGlobalMode: Boolean,
+        transitionMode: ReaderTransitionMode,
+    ): Boolean =
+        !isEInkGlobalMode &&
+            transitionMode != ReaderTransitionMode.SCROLL &&
+            transitionMode != ReaderTransitionMode.NONE
+
     fun pageDurationMillis(speedSeconds: Int): Long =
         speedSeconds.coerceIn(1, 120) * 1_000L
 
