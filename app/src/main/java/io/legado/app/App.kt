@@ -46,6 +46,7 @@ import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.ReadSettingsGateway
 import io.legado.app.domain.gateway.ReadStyleGateway
 import io.legado.app.domain.gateway.ThemeSettingsGateway
+import io.legado.app.feature.reader.platform.ReaderAndroidPaintFactory
 import io.legado.app.help.AppFreezeMonitor
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.CrashHandler
@@ -53,6 +54,7 @@ import io.legado.app.help.DefaultData
 import io.legado.app.help.DispatchersMonitor
 import io.legado.app.help.LifecycleHelp
 import io.legado.app.help.RuleBigDataHelp
+import io.legado.app.help.ensureBundledFontsInstalled
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.config.AppConfigStore
 import io.legado.app.help.config.AppConfig
@@ -69,6 +71,7 @@ import io.legado.app.help.source.SourceHelp
 import io.legado.app.help.storage.Backup
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.BookCover
+import io.legado.app.model.ReadSessionState
 import io.legado.app.utils.ChineseUtils
 import io.legado.app.utils.FirebaseManager
 import io.legado.app.utils.LogUtils
@@ -76,7 +79,9 @@ import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.isDebuggable
 import io.legado.app.utils.isNightMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.Main
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -193,11 +198,6 @@ class App : Application(), SingletonImageLoader.Factory {
         // 普通 Context，强转 RhinoContext 会直接崩溃并把该线程永久污染。
         // 这里改为在 onCreate 中同步执行；RhinoWrapFactory 注册同理要早于任何脚本执行。
         initRhino()
-        // 内置默认数据迁移放在 onCreate 同步区发起，早于任何 Activity。
-        // 它原先排在下面那个 Coroutine.async 的末尾，与 MainActivity.upVersion()
-        // 并发、先后不确定；现在 DefaultData 自己判断是否有待迁移项，不再依赖
-        // LocalConfig.versionCode，这里只做只读判断，数据导入仍在内部异步执行。
-        DefaultData.upVersion()
         Coroutine.async {
             get<BackupSettingsGateway>().settings
                 .map {
@@ -235,6 +235,30 @@ class App : Application(), SingletonImageLoader.Factory {
             BookCover.toString()
             awaitMainFirstFrameForStartup()
             LogUtils.logDeviceInfo()
+        }
+        Coroutine.async(executeContext = Dispatchers.IO) {
+            awaitMainFirstFrameForStartup()
+            // 首帧渲染完成后立即在后台预热阅读器主字体与阅读背景，消除点击书籍时的首帧解码卡顿
+            runCatching {
+                val textFont = ReadBookConfig.textFont
+                if (textFont.isNotBlank()) {
+                    ReaderAndroidPaintFactory.loadTypeface(textFont, 400, false)
+                }
+                val titleFont = ReadBookConfig.titleFont
+                if (titleFont.isNotBlank() && titleFont != textFont) {
+                    ReaderAndroidPaintFactory.loadTypeface(titleFont, 600, false)
+                }
+                val dm = resources.displayMetrics
+                if (dm.widthPixels > 0 && dm.heightPixels > 0) {
+                    ReadSessionState.applyBackground(
+                        ReadSessionState.loadBackground(dm.widthPixels, dm.heightPixels)
+                    )
+                }
+            }
+            // 首帧之后再执行内置默认数据迁移，避免冷启动期间 SQLite 写事务阻塞书架查询
+            DefaultData.upVersion()
+            delay(1200)
+            runCatching { ensureBundledFontsInstalled(this@App) }
         }
         Coroutine.async {
             awaitMainFirstFrameForStartup()

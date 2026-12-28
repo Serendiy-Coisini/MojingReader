@@ -2977,6 +2977,19 @@ class ReadBookController(
 
     private fun updateComposeReaderBackground(widthPx: Int, heightPx: Int) {
         if (widthPx <= 0 || heightPx <= 0) return
+        ReadSessionState.getCachedBackground(widthPx, heightPx)?.let { cached ->
+            readerBackgroundLoadJob?.cancel()
+            readerBackgroundLoadGeneration++
+            ReadSessionState.applyBackground(cached)
+            updateReaderBackground(
+                ReaderBackgroundState(
+                    drawable = cached.drawable,
+                    meanColorArgb = cached.meanColor,
+                    revision = _readerBackground.value.revision + 1L,
+                )
+            )
+            return
+        }
         val generation = ++readerBackgroundLoadGeneration
         readerBackgroundLoadJob?.cancel()
         readerBackgroundLoadJob = activity.lifecycleScope.launch(IO) {

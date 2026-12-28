@@ -21,6 +21,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
+import io.legado.app.constant.PageAnim
 import io.legado.app.data.repository.ReadPreferences
 import io.legado.app.data.repository.ReadSettingsRepository
 import io.legado.app.ui.book.read.ConfigUpdate
@@ -28,6 +29,7 @@ import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
+import io.legado.app.ui.widget.components.settingItem.TinyDropdownSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySliderSettingItem
 import io.legado.app.ui.widget.components.text.AppText
 import org.koin.compose.koinInject
@@ -112,6 +114,30 @@ fun AutoReadContent(
                 speed = it
                 val intSpeed = it.roundToInt().coerceIn(1, 120)
                 onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.AutoReadSpeed(intSpeed)))
+            },
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        val autoPageAnimItems = listOf(
+            R.string.follow_manual_page_anim to -1,
+            R.string.page_anim_scroll to PageAnim.scrollPageAnim,
+            R.string.page_anim_cover to PageAnim.coverPageAnim,
+            R.string.page_anim_slide to PageAnim.slidePageAnim,
+            R.string.page_anim_simulation to PageAnim.simulationPageAnim,
+            R.string.page_anim_ios_curl to PageAnim.iosCurlPageAnim,
+            R.string.page_anim_google_curl to PageAnim.googleCurlPageAnim,
+            R.string.page_anim_parallax to PageAnim.parallaxPageAnim,
+            R.string.page_anim_fade to PageAnim.fadePageAnim,
+            R.string.page_anim_none to PageAnim.noAnim,
+        )
+        TinyDropdownSettingItem(
+            title = stringResource(R.string.auto_page_anim),
+            selectedValue = preferences.autoPageAnim.toString(),
+            displayEntries = autoPageAnimItems.map { stringResource(it.first) }.toTypedArray(),
+            entryValues = autoPageAnimItems.map { it.second.toString() }.toTypedArray(),
+            onValueChange = { value ->
+                onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.AutoPageAnim(value.toInt())))
             },
         )
 

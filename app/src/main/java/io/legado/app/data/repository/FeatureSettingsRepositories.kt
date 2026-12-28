@@ -297,7 +297,7 @@ internal fun Preferences.toAppShellSettings(): AppShellSettings = AppShellSettin
         compatDsString(PreferKey.navigationAnimationStyle)
     ),
     textAnimationLevel = TextAnimationLevel.fromStoredValue(compatDsString(PreferKey.textAnimationLevel)),
-    readerSharedElementEnabled = compatDsBoolean(PreferKey.readerSharedElementEnabled) ?: true,
+    readerSharedElementEnabled = compatDsBoolean(PreferKey.readerSharedElementEnabled) ?: false,
     showBottomView = compatDsBoolean(PreferKey.showBottomView) ?: true,
     usePagerTopBar = compatDsBoolean(PreferKey.usePagerTopBar) ?: false,
     useFloatingBottomBar = compatDsBoolean(PreferKey.useFloatingBottomBar) ?: false,

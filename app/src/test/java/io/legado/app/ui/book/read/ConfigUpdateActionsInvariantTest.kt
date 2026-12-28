@@ -159,6 +159,7 @@ class ConfigUpdateActionsInvariantTest {
             "AutoSuggestDayNight",
             "ShowReadTitleAddition",
             "AutoReadSpeed",
+            "AutoPageAnim",
             // 只决定点击目录时开新 Sheet 还是旧 Activity，取用时读设置，无渲染副作用
             "UseNewTocSheet",
             // 段评弹窗打开时读取高度设置，无需刷新正文。

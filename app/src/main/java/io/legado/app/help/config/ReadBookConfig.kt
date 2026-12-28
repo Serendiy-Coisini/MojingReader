@@ -103,6 +103,7 @@ object ReadBookConfig {
     // DataStore 标量已归入 ReadSettings；这里仅保留旧渲染层所需的同步只读快照。
     val readBodyToLh get() = readSettings.readBodyToLh
     val autoReadSpeed get() = readSettings.autoReadSpeed
+    val autoPageAnim get() = readSettings.autoPageAnim
     val readStyleSelect get() = readSettings.readStyleSelect
     val comicStyleSelect get() = readSettings.comicStyleSelect
     val shareLayout get() = readSettings.shareLayout

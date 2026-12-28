@@ -128,6 +128,8 @@ android {
         getByName("release") {
             if (project.hasProperty("RELEASE_STORE_FILE")) {
                 signingConfig = signingConfigs.getByName("myConfig")
+            } else if (providers.gradleProperty("SIGN_WITH_DEBUG_KEY").map(String::toBoolean).getOrElse(false)) {
+                signingConfig = signingConfigs.getByName("debug")
             }
             manifestPlaceholders["app_name"] = "@string/app_name"
             isMinifyEnabled = true
@@ -195,6 +197,10 @@ android {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    androidResources {
+        noCompress += listOf("ttf", "otf", "ttc")
     }
 
     packaging {

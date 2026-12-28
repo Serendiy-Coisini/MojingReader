@@ -88,11 +88,19 @@ fun ensureBundledFontsInstalled(context: Context) {
         if (name in bundledUiOnlyFonts || !isFontFileName(name)) continue
         val target = File(dir, name)
         if (target.isFile && target.length() > 0L) continue
+        val tempFile = File(dir, "$name.tmp")
         runCatching {
             context.assets.open("font/$name").use { input ->
-                target.outputStream().use(input::copyTo)
+                tempFile.outputStream().use { output ->
+                    input.copyTo(output, 64 * 1024)
+                }
+            }
+            if (!tempFile.renameTo(target)) {
+                tempFile.copyTo(target, overwrite = true)
+                tempFile.delete()
             }
         }.onFailure {
+            tempFile.delete()
             target.delete()
             AppLog.put("释放内置字体失败: $name", it)
         }

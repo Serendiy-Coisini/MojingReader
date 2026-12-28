@@ -24,9 +24,9 @@ class AppShellSettingsMappingTest {
     }
 
     @Test
-    fun `阅读共享元素旧配置默认开启且开关可独立持久化`() {
+    fun `阅读共享元素默认关闭以消除开书转场卡顿且开关可独立持久化`() {
         assertEquals(
-            true,
+            false,
             emptyMap<String, Any?>().toTestPreferences()
                 .toAppShellSettings().readerSharedElementEnabled,
         )
@@ -213,7 +213,7 @@ private fun appShellMappingSamples(): List<AppShellSettings> {
         base.copy(showStatusBar = false),
         base.copy(swipeAnimation = false),
         base.copy(predictiveBackEnabled = false),
-        base.copy(readerSharedElementEnabled = false),
+        base.copy(readerSharedElementEnabled = true),
         base.copy(showBottomView = false),
         base.copy(usePagerTopBar = true),
         base.copy(useFloatingBottomBar = true),

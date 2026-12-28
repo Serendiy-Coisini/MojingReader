@@ -562,6 +562,13 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
     override fun onResume() {
         super.onResume()
         requestLocalNetworkPermissionIfBlocked()
+        if (otherSettingsGateway.currentSettings.webServiceAutoStart &&
+            !WebService.isRun &&
+            LocalNetworkAccess.isGranted(this) &&
+            io.legado.app.utils.NetworkUtils.getLocalIPAddress().isNotEmpty()
+        ) {
+            WebService.startForeground(this)
+        }
         if (isPlaybackOverlayVisible) {
             // 播放浮层盖在顶层时，回到前台确保系统栏可见且图标色跟随应用主题。
             window.decorView.post {

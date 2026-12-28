@@ -4325,4 +4325,7 @@
     <string name="reader_source_stale">The chapter or its content has changed. Please try again.</string>
     <string name="reader_source_save_failed">Could not save the chapter source: %1$s</string>
     <string name="reader_source_edited">Your edits were kept. Back them up and restore the default source before switching again.</string>
+    <string name="manual_page_anim">Manual page animation</string>
+    <string name="auto_page_anim">Auto-page animation</string>
+    <string name="follow_manual_page_anim">Follow manual</string>
 </resources>

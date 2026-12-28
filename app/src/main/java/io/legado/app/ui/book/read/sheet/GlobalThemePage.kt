@@ -370,6 +370,16 @@ fun GlobalThemePage(
             .toImmutableList()
         val currentPageAnimDisplay = pageAnimEntries.firstOrNull { it.second == pageAnim }?.first ?: ""
 
+        val autoPageAnimEntries = buildList {
+            add(stringResource(R.string.follow_manual_page_anim) to -1)
+            addAll(pageAnimEntries)
+        }
+        val autoPageAnimChoices = autoPageAnimEntries
+            .map { (display, value) -> AppChoiceOption(id = value.toString(), label = display) }
+            .toImmutableList()
+        val currentAutoPageAnimDisplay = autoPageAnimEntries
+            .firstOrNull { it.second == preferences.autoPageAnim }?.first ?: ""
+
         val pageAnimSpeedOptions = listOf(
             R.string.page_anim_speed_fastest,
             R.string.page_anim_speed_fast,
@@ -394,14 +404,14 @@ fun GlobalThemePage(
                     ReadBook.book?.setPageAnim(-1)
                     onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.PageAnim(id.toInt())))
                 },
-                title = stringResource(R.string.page_anim),
+                title = stringResource(R.string.manual_page_anim),
                 compact = true,
                 // 触发内容是 12dp 圆角的方卡：不裁剪的话 M3 水波纹会从四个角溢出去。
                 triggerShape = cardShape,
                 modifier = Modifier.weight(1f),
             ) {
                 TinySettingItem(
-                    title = stringResource(R.string.page_anim),
+                    title = stringResource(R.string.manual_page_anim),
                     modifier = this.modifier.fillMaxWidth(),
                     trailingContent = {
                         TextCard(
@@ -461,6 +471,36 @@ fun GlobalThemePage(
                     )
                 }
             }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        val autoCardShape = resolveBaseCardShape(CompactCardCornerRadius)
+        AppChoiceDropdown(
+            options = autoPageAnimChoices,
+            selectedId = preferences.autoPageAnim.toString(),
+            onSelect = { id ->
+                onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.AutoPageAnim(id.toInt())))
+            },
+            title = stringResource(R.string.auto_page_anim),
+            compact = true,
+            triggerShape = autoCardShape,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            TinySettingItem(
+                title = stringResource(R.string.auto_page_anim),
+                modifier = this.modifier.fillMaxWidth(),
+                trailingContent = {
+                    TextCard(
+                        cornerRadius = 8.dp,
+                        horizontalPadding = 8.dp,
+                        verticalPadding = 4.dp,
+                        text = currentAutoPageAnimDisplay,
+                        backgroundColor = LegadoTheme.colorScheme.surfaceContainerLow,
+                        contentColor = LegadoTheme.colorScheme.onSurface,
+                    )
+                },
+            )
         }
     }
 }

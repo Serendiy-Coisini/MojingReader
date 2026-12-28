@@ -28,10 +28,11 @@ class DefaultAssetPathsTest {
         assertTrue(DefaultData.readConfigs.isNotEmpty())
         assertTrue(DefaultData.txtTocRules.isNotEmpty())
         assertTrue(DefaultData.themeConfigs.isNotEmpty())
-        assertTrue(DefaultData.rssSources.isEmpty())
+        assertTrue(DefaultData.rssSources.isNotEmpty())
         assertNotNull(DefaultData.coverRule)
         assertTrue(DefaultData.dictRules.isNotEmpty())
         assertTrue(DefaultData.bookSources.isNotEmpty())
+        assertTrue(DefaultData.replaceRules.isNotEmpty())
         assertTrue(DefaultData.keyboardAssists.isNotEmpty())
         assertTrue(DirectLinkUpload.defaultRules.isNotEmpty())
     }

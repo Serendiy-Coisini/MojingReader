@@ -23,11 +23,12 @@ by appCtx.getSharedPreferences("local", Context.MODE_PRIVATE) {
     private const val versionCodeKey = "appVersionCode"
 
     // 内置默认数据的当前版本号，随 assets/defaultData 内容变更而递增
-    private const val HTTP_TTS_VERSION = 6
+    private const val HTTP_TTS_VERSION = 7
     private const val TXT_TOC_RULE_VERSION = 5
-    private const val RSS_SOURCE_VERSION = 6
+    private const val RSS_SOURCE_VERSION = 7
     private const val DICT_RULE_VERSION = 3
-    private const val BOOK_SOURCE_VERSION = 1
+    private const val BOOK_SOURCE_VERSION = 2
+    private const val REPLACE_RULE_VERSION = 1
 
     private val localPreferencesRepository: SettingsRepository
         by lazy { get(SettingsRepository::class.java) }
@@ -120,6 +121,9 @@ by appCtx.getSharedPreferences("local", Context.MODE_PRIVATE) {
     val needUpBookSources: Boolean
         get() = getInt("bookSourceVersion", 0) < BOOK_SOURCE_VERSION
 
+    val needUpReplaceRules: Boolean
+        get() = getInt("replaceRuleVersion", 0) < REPLACE_RULE_VERSION
+
     fun markHttpTTSUpToDate() = markDefaultDataVersion("httpTtsVersion", HTTP_TTS_VERSION)
 
     fun markTxtTocRuleUpToDate() = markDefaultDataVersion("txtTocRuleVersion", TXT_TOC_RULE_VERSION)
@@ -129,6 +133,8 @@ by appCtx.getSharedPreferences("local", Context.MODE_PRIVATE) {
     fun markDictRuleUpToDate() = markDefaultDataVersion("needUpDictRule", DICT_RULE_VERSION)
 
     fun markBookSourcesUpToDate() = markDefaultDataVersion("bookSourceVersion", BOOK_SOURCE_VERSION)
+
+    fun markReplaceRulesUpToDate() = markDefaultDataVersion("replaceRuleVersion", REPLACE_RULE_VERSION)
 
     private fun markDefaultDataVersion(versionKey: String, version: Int) {
         if (getInt(versionKey, 0) < version) {

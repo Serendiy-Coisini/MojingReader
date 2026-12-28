@@ -1,6 +1,7 @@
 package io.legado.app.data.repository
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import io.legado.app.constant.PageAnim
 import io.legado.app.constant.PreferKey
 import io.legado.app.constant.ReadMenuBlurStyle
 import io.legado.app.domain.model.settings.ReadSettings
@@ -125,6 +126,7 @@ class ReadSettingsMappingTest {
         assertEquals(0, settings.preDownloadNumPrev)
         assertEquals(4, settings.themeGridColumns)
         assertEquals(0, settings.paragraphCommentHeightPercent)
+        assertEquals(PageAnim.scrollPageAnim, settings.autoPageAnim)
     }
 }
 
@@ -158,6 +160,7 @@ private fun readSettingsMappingSamples(): List<ReadSettings> {
         expandTextMenu = true,
         showSelectMenuIcon = false,
         autoReadSpeed = 1004,
+        autoPageAnim = PageAnim.simulationPageAnim,
         tocUiUseReplace = true,
         tocCountWords = false,
         useNewTocSheet = false,
@@ -257,6 +260,7 @@ private fun readSettingsMappingSamples(): List<ReadSettings> {
         base.copy(titleBarButtons = "search,true"),
         base.copy(bottomBarButtons = "catalog,false"),
         base.copy(titleBarActions = "download,true"),
+        base.copy(autoPageAnim = -1),
     )
 }
 
@@ -310,6 +314,7 @@ private fun ReadSettings.expectedGatewayPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.lastMarkingStyle to lastMarkingStyle,
     PreferKey.showReadTitleAddition to showReadTitleAddition,
     PreferKey.autoReadSpeed to autoReadSpeed,
+    PreferKey.autoPageAnim to autoPageAnim,
     PreferKey.systemTypefaces to systemTypefaces,
     PreferKey.paragraphBubblePackage to paragraphBubblePackage,
     PreferKey.forceSoftwareParagraphBubble to forceSoftwareParagraphBubble,

@@ -10,7 +10,7 @@ data class AppShellSettings(
     val showStatusBar: Boolean = true,
     val swipeAnimation: Boolean = true,
     val predictiveBackEnabled: Boolean = true,
-    val readerSharedElementEnabled: Boolean = true,
+    val readerSharedElementEnabled: Boolean = false,
     val showBottomView: Boolean = true,
     /** Oxygen 引擎下用主页面的横划顶栏代替底栏导航与各页顶栏。 */
     val usePagerTopBar: Boolean = false,

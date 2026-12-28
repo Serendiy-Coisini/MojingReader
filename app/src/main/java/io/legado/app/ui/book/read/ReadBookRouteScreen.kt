@@ -718,7 +718,7 @@ fun ReadBookRouteScreen(
             // 一律让出根层，否则每个翻页帧都要重画一次未压缩的全屏背景位图；画布不可见
             // （首个可读页之前、退出之后）仍由根层兜底。
             val readerCanvasVisible = hasReadablePage
-            val configuredPageAnim = state.styleConfig.bookPageAnim?.takeIf { it >= 0 }
+            val manualConfiguredPageAnim = state.styleConfig.bookPageAnim?.takeIf { it >= 0 }
                 ?: if (state.book?.let { it.type and io.legado.app.constant.BookType.image > 0 } == true) {
                     io.legado.app.constant.PageAnim.scrollPageAnim
                 } else if (isEInkMode) {
@@ -726,9 +726,14 @@ fun ReadBookRouteScreen(
                 } else {
                     state.styleConfig.pageAnim
                 }
+            val activeConfiguredPageAnim = if (state.isAutoPage && readPreferences.autoPageAnim >= 0) {
+                readPreferences.autoPageAnim
+            } else {
+                manualConfiguredPageAnim
+            }
             val readerTransitionMode = ReaderTransitionMode.fromPageAnim(
                 io.legado.app.constant.PageAnim.resolveEffectivePageAnim(
-                    configuredPageAnim = configuredPageAnim,
+                    configuredPageAnim = activeConfiguredPageAnim,
                     eInkGlobalMode = isEInkGlobalMode,
                 )
             )

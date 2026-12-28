@@ -4318,4 +4318,7 @@
     <string name="reader_source_stale">章节或正文已变化，请重试</string>
     <string name="reader_source_save_failed">单章换源保存失败：%1$s</string>
     <string name="reader_source_edited">已保留本章手工修改。请先备份修改并恢复默认书源，再换源。</string>
+    <string name="manual_page_anim">手动翻页动画</string>
+    <string name="auto_page_anim">自动翻页动画</string>
+    <string name="follow_manual_page_anim">跟随手动翻页</string>
 </resources>

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.viewModelScope
 import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.EventBus
+import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.help.LocalNetworkAccess
 import io.legado.app.service.WebService
 import io.legado.app.utils.eventBus.FlowEventBus
@@ -15,6 +16,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 @Stable
 data class MyUiState(
@@ -51,7 +54,9 @@ sealed interface MyEffect {
     data object RequestLocalNetworkPermission : MyEffect
 }
 
-class MyViewModel(application: Application) : BaseViewModel(application) {
+class MyViewModel(application: Application) : BaseViewModel(application), KoinComponent {
+
+    private val otherSettingsGateway by inject<OtherSettingsGateway>()
 
     private val _uiState = MutableStateFlow(
         MyUiState(
@@ -83,16 +88,27 @@ class MyViewModel(application: Application) : BaseViewModel(application) {
         when (intent) {
             MyIntent.ToggleWebService -> {
                 if (_uiState.value.isWebServiceRun) {
+                    viewModelScope.launch {
+                        otherSettingsGateway.update { it.copy(webServiceAutoStart = false) }
+                    }
                     WebService.stop(context)
                     _uiState.update { it.copy(isWebServiceRun = false, webServiceAddress = "") }
                 } else if (LocalNetworkAccess.isGranted(context)) {
-                    WebService.start(context)
+                    viewModelScope.launch {
+                        otherSettingsGateway.update { it.copy(webServiceAutoStart = true) }
+                    }
+                    WebService.startForeground(context)
                 } else {
                     _effects.tryEmit(MyEffect.RequestLocalNetworkPermission)
                 }
             }
 
-            MyIntent.StartWebService -> WebService.start(context)
+            MyIntent.StartWebService -> {
+                viewModelScope.launch {
+                    otherSettingsGateway.update { it.copy(webServiceAutoStart = true) }
+                }
+                WebService.startForeground(context)
+            }
         }
     }
 

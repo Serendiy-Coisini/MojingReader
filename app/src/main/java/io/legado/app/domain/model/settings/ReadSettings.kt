@@ -1,5 +1,6 @@
 package io.legado.app.domain.model.settings
 
+import io.legado.app.constant.PageAnim
 import io.legado.app.constant.ReadMenuBlurMode
 import io.legado.app.constant.ReadMenuBlurStyle
 
@@ -60,6 +61,8 @@ data class ReadSettings(
     val lastMarkingStyle: String = "",
     val showReadTitleAddition: Boolean = true,
     val autoReadSpeed: Int = 10,
+    /** 自动翻页独立动画：-1 表示跟随手动翻页动画，其余取值对应 [PageAnim]，默认使用连续滚动。 */
+    val autoPageAnim: Int = PageAnim.scrollPageAnim,
     val systemTypefaces: Int = 0,
     /** 当前生效的段评气泡包目录名（`bubblePackages/<dirName>`）。 */
     val paragraphBubblePackage: String = "builtin_default",

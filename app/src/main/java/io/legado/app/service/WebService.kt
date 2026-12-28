@@ -10,7 +10,6 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
-import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseService
 import io.legado.app.constant.AppConst
@@ -19,6 +18,7 @@ import io.legado.app.constant.IntentAction
 import io.legado.app.constant.NotificationId
 import io.legado.app.constant.PreferKey
 import io.legado.app.domain.gateway.OtherSettingsGateway
+import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.receiver.NetworkChangedListener
 import io.legado.app.utils.NetworkUtils
 import io.legado.app.utils.eventBus.FlowEventBus
@@ -33,7 +33,6 @@ import io.legado.app.utils.startService
 import io.legado.app.utils.stopService
 import io.legado.app.utils.toastOnUi
 import io.legado.app.web.KtorServer
-import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import splitties.init.appCtx
 import splitties.systemservices.powerManager
@@ -142,12 +141,11 @@ class WebService : BaseService() {
         }
         when (intent?.action) {
             IntentAction.stop -> {
-                // ——————【修改开始】通知栏点击停止时，也记录关闭状态——————
-                lifecycleScope.launch {
+                // 使用应用级异步作用域落盘，避免 stopSelf() 销毁 lifecycleScope 导致写入被取消
+                Coroutine.async {
                     otherSettingsGateway.update { it.copy(webServiceAutoStart = false) }
                 }
                 stopSelf()
-                // ——————【修改结束】——————
             }
             "copyHostAddress" -> sendToClip(hostAddress)
             "serve" -> if (useWakeLock) {
@@ -193,6 +191,9 @@ class WebService : BaseService() {
                 })
                 hostAddress = notificationList.first()
                 isRun = true
+                Coroutine.async {
+                    otherSettingsGateway.update { it.copy(webServiceAutoStart = true) }
+                }
                 postEvent(EventBus.WEB_SERVICE, hostAddress)
                 FlowEventBus.post(EventBus.WEB_SERVICE, hostAddress)
                 startForegroundNotification()

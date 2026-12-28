@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.legado.app.constant.PageAnim
 import io.legado.app.constant.PreferKey
 import io.legado.app.constant.ReadMenuBlurMode
 import io.legado.app.constant.ReadMenuBlurStyle
@@ -171,6 +172,9 @@ class ReadSettingsRepository(
 
     suspend fun setAutoReadSpeed(value: Int) =
         settingsRepository.putInt(PreferKey.autoReadSpeed, value)
+
+    suspend fun setAutoPageAnim(value: Int) =
+        settingsRepository.putInt(PreferKey.autoPageAnim, value)
 
     suspend fun setSystemTypefaces(value: Int) =
         settingsRepository.putInt(PreferKey.systemTypefaces, value)
@@ -424,6 +428,7 @@ class ReadSettingsRepository(
             lastMarkingStyle = compatDsValue(Keys.LastMarkingStyle, ""),
             showReadTitleAddition = compatDsValue(Keys.ShowReadTitleAddition, true),
             autoReadSpeed = compatDsValue(Keys.AutoReadSpeed, 10),
+            autoPageAnim = compatDsValue(Keys.AutoPageAnim, PageAnim.scrollPageAnim),
             systemTypefaces = compatDsValue(Keys.SystemTypefaces, 0),
             paragraphBubblePackage = compatDsValue(Keys.ParagraphBubblePackage, "builtin_default"),
             forceSoftwareParagraphBubble =
@@ -558,6 +563,7 @@ class ReadSettingsRepository(
         val LastMarkingStyle = stringPreferencesKey(PreferKey.lastMarkingStyle)
         val ShowReadTitleAddition = booleanPreferencesKey(PreferKey.showReadTitleAddition)
         val AutoReadSpeed = intPreferencesKey(PreferKey.autoReadSpeed)
+        val AutoPageAnim = intPreferencesKey(PreferKey.autoPageAnim)
         val SystemTypefaces = intPreferencesKey(PreferKey.systemTypefaces)
         val ParagraphBubblePackage = stringPreferencesKey(PreferKey.paragraphBubblePackage)
         val ForceSoftwareParagraphBubble =
@@ -703,6 +709,7 @@ internal fun ReadSettings.toGatewayPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.lastMarkingStyle to lastMarkingStyle,
     PreferKey.showReadTitleAddition to showReadTitleAddition,
     PreferKey.autoReadSpeed to autoReadSpeed,
+    PreferKey.autoPageAnim to autoPageAnim,
     PreferKey.systemTypefaces to systemTypefaces,
     PreferKey.paragraphBubblePackage to paragraphBubblePackage,
     PreferKey.forceSoftwareParagraphBubble to forceSoftwareParagraphBubble,

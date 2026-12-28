@@ -790,6 +790,11 @@ class ReadConfigUpdateDelegate(
                     readSettingsRepository.setAutoReadSpeed(update.value)
                 }
             }
+            is ConfigUpdate.AutoPageAnim -> {
+                scope.launch {
+                    readSettingsRepository.setAutoPageAnim(update.value)
+                }
+            }
 
             // --- Chinese converter ---
             is ConfigUpdate.ChineseConverterType -> {

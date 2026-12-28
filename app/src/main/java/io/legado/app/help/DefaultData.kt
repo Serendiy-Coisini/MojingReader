@@ -5,8 +5,10 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.DictRule
 import io.legado.app.data.entities.HttpTTS
 import io.legado.app.data.entities.KeyboardAssist
+import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.data.entities.RssSource
 import io.legado.app.data.entities.TxtTocRule
+import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.config.ThemeConfigStore
 import io.legado.app.help.config.ReadBookConfig
@@ -47,6 +49,11 @@ object DefaultData {
                 ::importDefaultBookSources,
                 LocalConfig::markBookSourcesUpToDate
             )
+            migrate(
+                LocalConfig.needUpReplaceRules,
+                ::importDefaultReplaceRules,
+                LocalConfig::markReplaceRulesUpToDate
+            )
         }.onError {
             it.printOnDebug()
         }
@@ -55,7 +62,7 @@ object DefaultData {
     private val hasPendingMigration: Boolean
         get() = LocalConfig.needUpHttpTTS || LocalConfig.needUpTxtTocRule ||
                 LocalConfig.needUpRssSources || LocalConfig.needUpDictRule ||
-                LocalConfig.needUpBookSources
+                LocalConfig.needUpBookSources || LocalConfig.needUpReplaceRules
 
     private fun migrate(needed: Boolean, import: () -> Unit, mark: () -> Unit) {
         if (!needed) return
@@ -116,6 +123,14 @@ object DefaultData {
         GSON.fromJsonArray<BookSource>(json).getOrDefault(emptyList())
     }
 
+    val replaceRules: List<ReplaceRule> by lazy {
+        val json = String(
+            appCtx.assets.open("defaultData/replaceRules.json")
+                .readBytes()
+        )
+        GSON.fromJsonArray<ReplaceRule>(json).getOrDefault(emptyList())
+    }
+
     val coverRule: BookCover.CoverRule by lazy {
         val json = String(
             appCtx.assets.open("defaultData/coverRule.json")
@@ -172,11 +187,33 @@ object DefaultData {
         appDb.dictRuleDao.insert(*dictRules.toTypedArray())
     }
 
+    private val lowQualityBookSourceRegex = Regex(
+        "(?i)(飞卢|faloo|话本|ihuaben|同人|trxs|耽美|海棠|po18|18禁|lofter|sf轻小说|sfacg|菠萝包|刺猬猫|ciweimao|次元姬|轻之文库|linovel|动漫之家|dmzj)"
+    )
+
     fun importDefaultBookSources() {
-        val existing = appDb.bookSourceDao.all.mapTo(hashSetOf()) { it.bookSourceUrl }
-        val toInsert = bookSources.filter { it.bookSourceUrl.isNotBlank() && it.bookSourceUrl !in existing }
-        if (toInsert.isNotEmpty()) {
-            appDb.bookSourceDao.insert(*toInsert.toTypedArray())
+        val validSources = bookSources.filter { it.bookSourceUrl.isNotBlank() }
+        val validUrls = validSources.mapTo(hashSetOf()) { it.bookSourceUrl }
+        val previousVersion = LocalConfig.getInt("bookSourceVersion", 0)
+        val allExisting = appDb.bookSourceDao.all
+        val obsolete = allExisting.filter { source ->
+            val tag = "${source.bookSourceName} ${source.bookSourceGroup.orEmpty()} ${source.bookSourceUrl}"
+            (previousVersion == 1 && source.bookSourceUrl !in validUrls) ||
+                lowQualityBookSourceRegex.containsMatchIn(tag)
+        }
+        if (obsolete.isNotEmpty()) {
+            appDb.bookSourceDao.delete(*obsolete.toTypedArray())
+        }
+        if (validSources.isNotEmpty()) {
+            appDb.bookSourceDao.insert(*validSources.toTypedArray())
+        }
+    }
+
+    fun importDefaultReplaceRules() {
+        appDb.replaceRuleDao.deleteDefault()
+        if (replaceRules.isNotEmpty()) {
+            appDb.replaceRuleDao.insert(*replaceRules.toTypedArray())
+            ContentProcessor.upReplaceRules()
         }
     }
 
