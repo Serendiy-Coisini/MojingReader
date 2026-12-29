@@ -54,7 +54,6 @@ import io.legado.app.help.DefaultData
 import io.legado.app.help.DispatchersMonitor
 import io.legado.app.help.LifecycleHelp
 import io.legado.app.help.RuleBigDataHelp
-import io.legado.app.help.ensureBundledFontsInstalled
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.config.AppConfigStore
 import io.legado.app.help.config.AppConfig
@@ -81,7 +80,6 @@ import io.legado.app.utils.isDebuggable
 import io.legado.app.utils.isNightMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.Main
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -257,8 +255,6 @@ class App : Application(), SingletonImageLoader.Factory {
             }
             // 首帧之后再执行内置默认数据迁移，避免冷启动期间 SQLite 写事务阻塞书架查询
             DefaultData.upVersion()
-            delay(1200)
-            runCatching { ensureBundledFontsInstalled(this@App) }
         }
         Coroutine.async {
             awaitMainFirstFrameForStartup()

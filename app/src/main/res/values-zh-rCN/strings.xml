@@ -4321,4 +4321,8 @@
     <string name="manual_page_anim">手动翻页动画</string>
     <string name="auto_page_anim">自动翻页动画</string>
     <string name="follow_manual_page_anim">跟随手动翻页</string>
+    <string name="online_font_download_hint">点击下载 · %1$s</string>
+    <string name="online_font_downloading">正在下载…</string>
+    <string name="online_font_download_done">字体已下载并启用：%1$s</string>
+    <string name="online_font_download_failed">字体下载失败：%1$s</string>
 </resources>

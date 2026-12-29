@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,13 +47,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
 import io.legado.app.domain.gateway.OtherSettingsGateway
+import io.legado.app.help.DownloadableFontPreset
 import io.legado.app.help.FontFolderRead
+import io.legado.app.help.downloadPresetFont
+import io.legado.app.help.downloadableFontPresets
 import io.legado.app.help.scanFontFiles
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.menu.AppChoiceDropdown
 import io.legado.app.ui.widget.components.menu.AppChoiceOption
 import io.legado.app.utils.FileDoc
 import io.legado.app.utils.cnCompare
+import io.legado.app.utils.toastOnUi
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -109,6 +114,10 @@ fun FontSelectGrid(
     var filesLoading by remember { mutableStateOf(false) }
     var folderRead by remember { mutableStateOf<FontFolderRead?>(null) }
     var searchQuery by remember { mutableStateOf("") }
+    var downloadingFonts by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var localRefreshSeq by remember { mutableStateOf(0) }
+    val downloadDoneTemplate = stringResource(R.string.online_font_download_done)
+    val downloadFailedTemplate = stringResource(R.string.online_font_download_failed)
     val fontSortFlow = remember(otherSettings) {
         otherSettings.settings.map { it.fontSort }.distinctUntilChanged()
     }
@@ -116,7 +125,7 @@ fun FontSelectGrid(
         initialValue = otherSettings.currentSettings.fontSort
     )
 
-    LaunchedEffect(folderState, reloadKey) {
+    LaunchedEffect(folderState, reloadKey, localRefreshSeq) {
         if (folderState is FontFolderState.Loaded) {
             filesLoading = true
             try {
@@ -144,6 +153,16 @@ fun FontSelectGrid(
             FontSort.DateDesc -> compareByDescending<FileDoc> { it.lastModified }
         }
         filtered.sortedWith(comparator)
+    }
+
+    val pendingDownloadPresets = remember(fontItems, searchQuery) {
+        val installedNames = fontItems.mapTo(hashSetOf()) { it.name.lowercase() }
+        downloadableFontPresets.filter { preset ->
+            preset.fileName.lowercase() !in installedNames &&
+                (searchQuery.isBlank() ||
+                    preset.displayName.contains(searchQuery, ignoreCase = true) ||
+                    preset.fileName.contains(searchQuery, ignoreCase = true))
+        }
     }
 
     val showLoading = folderState is FontFolderState.Loading || filesLoading
@@ -214,7 +233,7 @@ fun FontSelectGrid(
             ) {
                 CircularProgressIndicator()
             }
-        } else if (filteredItems.isEmpty()) {
+        } else if (filteredItems.isEmpty() && pendingDownloadPresets.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -235,6 +254,35 @@ fun FontSelectGrid(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.height(fontGridHeight),
             ) {
+                items(pendingDownloadPresets, key = { "preset:${it.fileName}" }) { preset ->
+                    val isDownloading = preset.fileName in downloadingFonts
+                    DownloadableFontItem(
+                        preset = preset,
+                        isDownloading = isDownloading,
+                        onClick = {
+                            if (isDownloading) return@DownloadableFontItem
+                            downloadingFonts = downloadingFonts + preset.fileName
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    downloadPresetFont(context, preset)
+                                }
+                                downloadingFonts = downloadingFonts - preset.fileName
+                                res.onSuccess { doc ->
+                                    localRefreshSeq++
+                                    context.toastOnUi(String.format(downloadDoneTemplate, preset.displayName))
+                                    onSelectFont(doc)
+                                }.onFailure { err ->
+                                    context.toastOnUi(
+                                        String.format(
+                                            downloadFailedTemplate,
+                                            err.localizedMessage ?: preset.displayName
+                                        )
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
                 items(filteredItems, key = { it.name }) { item ->
                     FontItem(
                         item = item,
@@ -255,6 +303,66 @@ private fun fontFolderMessage(folder: FontFolderRead?): String? = when (folder) 
     is FontFolderRead.Loaded -> if (folder.fonts.isEmpty()) {
         stringResource(R.string.font_folder_no_fonts)
     } else null
+}
+
+@Composable
+private fun DownloadableFontItem(
+    preset: DownloadableFontPreset,
+    isDownloading: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(LegadoTheme.colorScheme.surface, RoundedCornerShape(8.dp))
+            .clickable(enabled = !isDownloading, onClick = onClick)
+            .padding(12.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.height(48.dp),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = preset.displayName,
+                    style = LegadoTheme.typography.bodyMedium,
+                    color = LegadoTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = if (isDownloading) {
+                        stringResource(R.string.online_font_downloading)
+                    } else {
+                        stringResource(R.string.online_font_download_hint, preset.sizeLabel)
+                    },
+                    style = LegadoTheme.typography.labelSmall,
+                    color = LegadoTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (isDownloading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Icon(
+                    Icons.Default.CloudDownload,
+                    contentDescription = preset.displayName,
+                    tint = LegadoTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable

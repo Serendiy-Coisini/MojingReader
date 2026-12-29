@@ -5,14 +5,117 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import io.legado.app.constant.AppLog
+import io.legado.app.feature.reader.platform.ReaderAndroidPaintFactory
+import io.legado.app.help.http.okHttpClient
 import io.legado.app.utils.FileDoc
 import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.listFileDocs
 import io.legado.app.utils.treeChildren
+import okhttp3.Request
 import java.io.File
 
 private val fontFileRegex = Regex("(?i).*\\.(ttf|otf|ttc)")
-private val bundledUiOnlyFonts = setOf("number.ttf")
+
+/** 支持按需在线下载安装的精选阅读字体，不占用安装包初始体积。 */
+data class DownloadableFontPreset(
+    val displayName: String,
+    val fileName: String,
+    val remoteFileName: String,
+    val sizeLabel: String,
+)
+
+val downloadableFontPresets: List<DownloadableFontPreset> = listOf(
+    DownloadableFontPreset(
+        displayName = "方正盛世楷书",
+        fileName = "方正盛世楷书.ttf",
+        remoteFileName = "fangzheng_shengshi_kaishu.ttf",
+        sizeLabel = "5.2 MB",
+    ),
+    DownloadableFontPreset(
+        displayName = "微软雅黑",
+        fileName = "微软雅黑.ttf",
+        remoteFileName = "microsoft_yahei.ttf",
+        sizeLabel = "2.6 MB",
+    ),
+    DownloadableFontPreset(
+        displayName = "宋体",
+        fileName = "宋体.ttf",
+        remoteFileName = "simsun.ttf",
+        sizeLabel = "2.8 MB",
+    ),
+)
+
+private const val FONT_RAW_BASE =
+    "https://raw.githubusercontent.com/Serendiy-Coisini/legado-loong-reader4.0/font-assets"
+
+private fun buildFontDownloadUrls(remoteFileName: String): List<String> = listOf(
+    "https://gh-proxy.com/$FONT_RAW_BASE/$remoteFileName",
+    "https://cdn.jsdelivr.net/gh/Serendiy-Coisini/legado-loong-reader4.0@font-assets/$remoteFileName",
+    "$FONT_RAW_BASE/$remoteFileName",
+)
+
+private fun isValidFontHeader(file: File): Boolean {
+    if (!file.isFile || file.length() < 100_000L) return false
+    val magic = ByteArray(4)
+    val read = runCatching {
+        file.inputStream().use { it.read(magic) }
+    }.getOrDefault(-1)
+    if (read != 4) return false
+    val b0 = magic[0].toInt() and 0xFF
+    val b1 = magic[1].toInt() and 0xFF
+    val b2 = magic[2].toInt() and 0xFF
+    val b3 = magic[3].toInt() and 0xFF
+    // TrueType (00 01 00 00), OpenType CFF ("OTTO"), Apple ("true"), TTC ("ttcf")
+    val isTrueType = b0 == 0x00 && b1 == 0x01 && b2 == 0x00 && b3 == 0x00
+    val tag = String(magic, Charsets.US_ASCII)
+    return isTrueType || tag == "OTTO" || tag == "true" || tag == "ttcf"
+}
+
+/**
+ * 按需从云端镜像下载预置字体到应用私有目录，下载校验通过后清掉字体缓存以便立即生效。
+ */
+fun downloadPresetFont(context: Context, preset: DownloadableFontPreset): Result<FileDoc> = runCatching {
+    val dir = fontDir(context) ?: error("无法访问应用字体目录")
+    if (!dir.isDirectory && !dir.mkdirs()) error("创建字体目录失败")
+    val target = File(dir, preset.fileName)
+    if (isValidFontHeader(target)) {
+        ReaderAndroidPaintFactory.clearTypefaceCache()
+        return@runCatching FileDoc.fromUri(Uri.fromFile(target), false)
+    }
+    val tempFile = File(dir, "${preset.fileName}.download.tmp")
+    var lastError: Throwable? = null
+    for (url in buildFontDownloadUrls(preset.remoteFileName)) {
+        try {
+            tempFile.delete()
+            val request = Request.Builder().url(url).build()
+            okHttpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    error("HTTP ${response.code}")
+                }
+                response.body.byteStream().use { input ->
+                    tempFile.outputStream().use { output ->
+                        input.copyTo(output, 64 * 1024)
+                    }
+                }
+            }
+            if (!isValidFontHeader(tempFile)) {
+                error("校验字体文件头失败")
+            }
+            target.delete()
+            if (!tempFile.renameTo(target)) {
+                tempFile.copyTo(target, overwrite = true)
+                tempFile.delete()
+            }
+            ReaderAndroidPaintFactory.clearTypefaceCache()
+            return@runCatching FileDoc.fromUri(Uri.fromFile(target), false)
+        } catch (e: Throwable) {
+            tempFile.delete()
+            lastError = e
+            AppLog.put("字体节点下载失败 ($url): ${e.localizedMessage}")
+        }
+    }
+    throw (lastError ?: IllegalStateException("所有字体下载节点均不可达"))
+}
 
 /** 是否是受支持的字体文件名。 */
 fun isFontFileName(name: String): Boolean = name.matches(fontFileRegex)
@@ -80,35 +183,7 @@ data class FontScanResult(
  * 应用私有字体目录始终参与列表，因为「导入字体」的结果就放在那里，
  * 否则用户配置了字体文件夹之后就再也看不到导入的字体。
  */
-fun ensureBundledFontsInstalled(context: Context) {
-    val dir = fontDir(context) ?: return
-    if (!dir.isDirectory && !dir.mkdirs()) return
-    val assetFonts = runCatching { context.assets.list("font").orEmpty() }.getOrDefault(emptyArray())
-    for (name in assetFonts) {
-        if (name in bundledUiOnlyFonts || !isFontFileName(name)) continue
-        val target = File(dir, name)
-        if (target.isFile && target.length() in 1L..(6L * 1024 * 1024)) continue
-        val tempFile = File(dir, "$name.tmp")
-        runCatching {
-            context.assets.open("font/$name").use { input ->
-                tempFile.outputStream().use { output ->
-                    input.copyTo(output, 64 * 1024)
-                }
-            }
-            if (!tempFile.renameTo(target)) {
-                tempFile.copyTo(target, overwrite = true)
-                tempFile.delete()
-            }
-        }.onFailure {
-            tempFile.delete()
-            target.delete()
-            AppLog.put("释放内置字体失败: $name", it)
-        }
-    }
-}
-
 fun scanFontFiles(context: Context, folderUri: Uri?): FontScanResult {
-    ensureBundledFontsInstalled(context)
     val privateFonts = fontDir(context)?.listFileDocs { isFontFileName(it.name) }.orEmpty()
     if (folderUri == null) {
         return FontScanResult(privateFonts, FontFolderRead.NotConfigured)

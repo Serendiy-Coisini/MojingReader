@@ -19,6 +19,11 @@ object ReaderAndroidPaintFactory {
     /** 进程级字体缓存：同一 path/weight/italic/family 只做一次磁盘读取与解析。 */
     private val typefaceCache = java.util.concurrent.ConcurrentHashMap<String, Typeface>()
 
+    /** 下载或导入新字体后清空缓存，使阅读画布立即切换到新安装的字体文件。 */
+    fun clearTypefaceCache() {
+        typefaceCache.clear()
+    }
+
     fun create(style: ReaderTextStyle): Paint =
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = style.colorArgb

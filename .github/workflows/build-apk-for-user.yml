@@ -122,12 +122,18 @@ jobs:
       - name: Compute release version
         id: ver
         run: |
-          MINOR=$((GITHUB_RUN_NUMBER - 1))
-          if [ "$MINOR" -lt 0 ]; then MINOR=0; fi
-          VERSION="3.${MINOR}"
+          if [ "${GITHUB_RUN_NUMBER}" -le 4 ]; then
+            VERSION="3.2"
+            APK_PREFIX="legado-3.2-lite"
+          else
+            MINOR=$((GITHUB_RUN_NUMBER - 2))
+            VERSION="3.${MINOR}"
+            APK_PREFIX="legado-${VERSION}"
+          fi
           COMMIT_SUBJECT=$(git log -1 --pretty=format:"%s")
           COMMIT_BODY=$(git log -1 --pretty=format:"%b")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "apk_prefix=$APK_PREFIX" >> "$GITHUB_OUTPUT"
           {
             echo "notes<<EOF"
             echo "### 更新说明"
@@ -148,29 +154,75 @@ jobs:
           COMMIT_NUMBER: ${{ github.run_number }}
           APP_VERSION_NAME: ${{ steps.ver.outputs.version }}
 
-      - name: Prepare & Rename Signed APKs
+      - name: Losslessly Optimize APK Size (< 20MB), Align & Re-sign
         run: |
+          set -euo pipefail
           APK_PATH="$GITHUB_WORKSPACE/app/build/outputs/apk/${{ env.PRODUCT }}/release"
           OUT_DIR="$GITHUB_WORKSPACE/release-apks"
-          VER="${{ steps.ver.outputs.version }}"
+          PREFIX="${{ steps.ver.outputs.apk_prefix }}"
           mkdir -p "$OUT_DIR"
-          ls -la "$APK_PATH"
+
           ARM64_APK=$(find "$APK_PATH" -maxdepth 1 -name "*arm64-v8a*.apk" | head -n 1)
-          UNIV_APK=$(find "$APK_PATH" -maxdepth 1 -name "*universal*.apk" | head -n 1)
           if [ -z "$ARM64_APK" ]; then
             echo "未找到 arm64-v8a Release APK！"
             exit 1
           fi
-          cp "$ARM64_APK" "$OUT_DIR/legado-${VER}-${PRODUCT_TAG}-arm64-v8a.apk"
-          if [ -n "$UNIV_APK" ]; then
-            cp "$UNIV_APK" "$OUT_DIR/legado-${VER}-${PRODUCT_TAG}-universal.apk"
-          fi
+
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+
+          python3 - "$ARM64_APK" "$OUT_DIR/raw-opt.apk" << 'PY'
+          import sys, zipfile
+          src, dst = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(src, 'r') as zin, zipfile.ZipFile(dst, 'w') as zout:
+              for info in zin.infolist():
+                  fn = info.filename
+                  if fn.startswith('META-INF/') and (
+                      fn.endswith('.SF') or fn.endswith('.RSA') or fn.endswith('.DSA') or
+                      fn.endswith('.EC') or fn == 'META-INF/MANIFEST.MF'
+                  ):
+                      continue
+                  data = zin.read(fn)
+                  new_info = zipfile.ZipInfo(filename=fn, date_time=info.date_time)
+                  new_info.external_attr = info.external_attr
+                  new_info.create_system = info.create_system
+                  if info.compress_type == zipfile.ZIP_STORED:
+                      new_info.compress_type = zipfile.ZIP_STORED
+                      zout.writestr(new_info, data, compress_type=zipfile.ZIP_STORED)
+                  else:
+                      new_info.compress_type = zipfile.ZIP_DEFLATED
+                      zout.writestr(new_info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+          PY
+
+          FINAL_ARM64="$OUT_DIR/${PREFIX}-${PRODUCT_TAG}-arm64-v8a.apk"
+          "$ZIPALIGN" -p -f 4 "$OUT_DIR/raw-opt.apk" "$FINAL_ARM64"
+          rm -f "$OUT_DIR/raw-opt.apk"
+
+          "$APKSIGNER" sign \
+            --ks ~/.android/debug.keystore \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            "$FINAL_ARM64"
+          "$APKSIGNER" verify --verbose "$FINAL_ARM64"
+          rm -f "$OUT_DIR"/*.idsig
+
+          SIZE_BYTES=$(stat -c%s "$FINAL_ARM64")
+          echo "Final signed arm64-v8a APK size: $SIZE_BYTES bytes ($(awk "BEGIN {printf \"%.2f MiB / %.2f MB\", $SIZE_BYTES/1048576, $SIZE_BYTES/1000000}"))"
           ls -lh "$OUT_DIR"
+          if [ "$SIZE_BYTES" -ge 20971520 ]; then
+            echo "ERROR: APK size ($SIZE_BYTES bytes) exceeds 20 MiB!"
+            exit 1
+          fi
 
       - name: Upload Signed arm64-v8a APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: legado-${{ steps.ver.outputs.version }}-${{ env.PRODUCT_TAG }}-arm64-v8a
+          name: ${{ steps.ver.outputs.apk_prefix }}-${{ env.PRODUCT_TAG }}-arm64-v8a
           path: release-apks/*arm64-v8a.apk
 
       - name: Publish Signed APK to GitHub Releases

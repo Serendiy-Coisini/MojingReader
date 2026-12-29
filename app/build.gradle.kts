@@ -199,8 +199,21 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
+    androidResources {
+        localeFilters += listOf("en", "zh", "zh-rCN", "zh-rHK", "zh-rTW")
+    }
+
     packaging {
-        resources.excludes.add("META-INF/*")
+        jniLibs {
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += listOf(
+                "META-INF/*",
+                "DebugProbesKt.bin",
+                "kotlin-tooling-metadata.json",
+            )
+        }
     }
 
     sourceSets {
