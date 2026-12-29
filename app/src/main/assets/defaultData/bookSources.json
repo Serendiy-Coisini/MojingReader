@@ -318,7 +318,7 @@
       "bookList": ".search li!0",
       "name": ".name a@text",
       "author": ".zuo a@text",
-      "kind": ".lei a@\\[||\\]",
+      "kind": ".lei a@text##\\[|\\]",
       "bookUrl": ".name a@href",
       "lastChapter": ".jie a@text"
     },

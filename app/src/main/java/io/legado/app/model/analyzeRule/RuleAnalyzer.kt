@@ -1,5 +1,7 @@
 package io.legado.app.model.analyzeRule
 
+import io.legado.app.exception.NoStackTraceException
+
 //通用的规则切分处理
 class RuleAnalyzer(data: String, code: Boolean = false) {
 
@@ -225,7 +227,7 @@ class RuleAnalyzer(data: String, code: Boolean = false) {
             pos = st //位置推移到筛选器处
             val next = if (queue[pos] == '[') ']' else ')' //平衡组末尾字符
 
-            if (!chompBalanced(queue[pos], next)) throw Error(
+            if (!chompBalanced(queue[pos], next)) throw NoStackTraceException(
                 queue.substring(0, start) + "后未平衡"
             ) //拉出一个筛选器,不平衡则报错
 
@@ -282,7 +284,7 @@ class RuleAnalyzer(data: String, code: Boolean = false) {
             pos = st //位置推移到筛选器处
             val next = if (queue[pos] == '[') ']' else ')' //平衡组末尾字符
 
-            if (!chompBalanced(queue[pos], next)) throw Error(
+            if (!chompBalanced(queue[pos], next)) throw NoStackTraceException(
                 queue.substring(0, start) + "后未平衡"
             ) //拉出一个筛选器,不平衡则报错
 

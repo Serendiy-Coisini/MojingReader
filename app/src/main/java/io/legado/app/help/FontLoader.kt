@@ -87,7 +87,7 @@ fun ensureBundledFontsInstalled(context: Context) {
     for (name in assetFonts) {
         if (name in bundledUiOnlyFonts || !isFontFileName(name)) continue
         val target = File(dir, name)
-        if (target.isFile && target.length() > 0L) continue
+        if (target.isFile && target.length() in 1L..(6L * 1024 * 1024)) continue
         val tempFile = File(dir, "$name.tmp")
         runCatching {
             context.assets.open("font/$name").use { input ->

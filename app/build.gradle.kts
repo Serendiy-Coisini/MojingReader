@@ -199,10 +199,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
-    androidResources {
-        noCompress += listOf("ttf", "otf", "ttc")
-    }
-
     packaging {
         resources.excludes.add("META-INF/*")
     }

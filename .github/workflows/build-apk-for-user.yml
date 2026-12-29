@@ -11,7 +11,7 @@ on:
         required: true
         default: 'main'
       product:
-        description: '产品变体：appCore 基础版（推荐小米15日常阅读），appComic 漫画增强版'
+        description: '产品变体：appCore 基础版，appComic 漫画增强版'
         required: true
         type: choice
         options:
@@ -119,19 +119,40 @@ jobs:
           cp -a modules/web/dist app/src/main/assets/web/vue
           test -f app/src/main/assets/web/vue/index.html
 
-      - name: Build Signed Release APK (R8 Optimized + arm64-v8a)
+      - name: Compute release version
+        id: ver
+        run: |
+          MINOR=$((GITHUB_RUN_NUMBER - 1))
+          if [ "$MINOR" -lt 0 ]; then MINOR=0; fi
+          VERSION="3.${MINOR}"
+          COMMIT_SUBJECT=$(git log -1 --pretty=format:"%s")
+          COMMIT_BODY=$(git log -1 --pretty=format:"%b")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          {
+            echo "notes<<EOF"
+            echo "### 更新说明"
+            echo ""
+            echo "- ${COMMIT_SUBJECT}"
+            if [ -n "$COMMIT_BODY" ]; then
+              echo "$COMMIT_BODY"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build Signed Release APK
         run: |
           chmod +x gradlew
           PRODUCT_CAP=$(echo "$PRODUCT" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')
           bash scripts/run-gradle-with-retry.sh ./gradlew assemble${PRODUCT_CAP}Release -PSIGN_WITH_DEBUG_KEY=true --no-daemon --no-configuration-cache
         env:
           COMMIT_NUMBER: ${{ github.run_number }}
-          APP_VERSION_NAME: 3.26.custom.${{ github.run_number }}
+          APP_VERSION_NAME: ${{ steps.ver.outputs.version }}
 
       - name: Prepare & Rename Signed APKs
         run: |
           APK_PATH="$GITHUB_WORKSPACE/app/build/outputs/apk/${{ env.PRODUCT }}/release"
           OUT_DIR="$GITHUB_WORKSPACE/release-apks"
+          VER="${{ steps.ver.outputs.version }}"
           mkdir -p "$OUT_DIR"
           ls -la "$APK_PATH"
           ARM64_APK=$(find "$APK_PATH" -maxdepth 1 -name "*arm64-v8a*.apk" | head -n 1)
@@ -140,27 +161,24 @@ jobs:
             echo "未找到 arm64-v8a Release APK！"
             exit 1
           fi
-          cp "$ARM64_APK" "$OUT_DIR/legado-3.26.custom.${GITHUB_RUN_NUMBER}-${PRODUCT_TAG}-arm64-v8a.apk"
+          cp "$ARM64_APK" "$OUT_DIR/legado-${VER}-${PRODUCT_TAG}-arm64-v8a.apk"
           if [ -n "$UNIV_APK" ]; then
-            cp "$UNIV_APK" "$OUT_DIR/legado-3.26.custom.${GITHUB_RUN_NUMBER}-${PRODUCT_TAG}-universal.apk"
+            cp "$UNIV_APK" "$OUT_DIR/legado-${VER}-${PRODUCT_TAG}-universal.apk"
           fi
           ls -lh "$OUT_DIR"
 
       - name: Upload Signed arm64-v8a APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: legado-${{ env.PRODUCT_TAG }}-arm64-v8a-${{ github.run_number }}
+          name: legado-${{ steps.ver.outputs.version }}-${{ env.PRODUCT_TAG }}-arm64-v8a
           path: release-apks/*arm64-v8a.apk
 
       - name: Publish Signed APK to GitHub Releases
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: custom-build-${{ github.run_number }}
-          name: "专属定制版 3.26.custom.${{ github.run_number }} (小米15 arm64-v8a 已签名正式包)"
-          body: |
-            ### 推荐下载（小米 15 / 骁龙 8 至尊版直装）
-            - **`legado-3.26.custom.${{ github.run_number }}-${{ env.PRODUCT_TAG }}-arm64-v8a.apk`**：已签名 R8 正式优化版，手机浏览器下载即可直接安装。
-            - *提示：若此前安装过上游不同签名密钥的同包名版本，首次切换请先备份并卸载旧包后再安装本包；后续本仓库构建均复用同一缓存签名，可直接覆盖升级。*
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: "${{ steps.ver.outputs.version }}"
+          body: ${{ steps.ver.outputs.notes }}
           files: release-apks/*.apk
           prerelease: false

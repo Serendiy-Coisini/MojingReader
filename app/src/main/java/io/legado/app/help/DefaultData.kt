@@ -198,7 +198,7 @@ object DefaultData {
         val allExisting = appDb.bookSourceDao.all
         val obsolete = allExisting.filter { source ->
             val tag = "${source.bookSourceName} ${source.bookSourceGroup.orEmpty()} ${source.bookSourceUrl}"
-            (previousVersion == 1 && source.bookSourceUrl !in validUrls) ||
+            (previousVersion in 1..2 && source.bookSourceUrl !in validUrls) ||
                 lowQualityBookSourceRegex.containsMatchIn(tag)
         }
         if (obsolete.isNotEmpty()) {
