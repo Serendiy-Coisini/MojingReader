@@ -178,10 +178,18 @@ fun AudioPlayScreenContent(
                         contentDescription = stringResource(R.string.back),
                     )
 
-                    AppActionMenu(
-                        groups = persistentListOf(
-                            AppActionGroup(
-                                id = "audio_play_actions",
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (state.canLogin) {
+                            MediumPlainButton(
+                                onClick = { onIntent(AudioPlayIntent.Login) },
+                                icon = Icons.AutoMirrored.Filled.Login,
+                                contentDescription = stringResource(R.string.login),
+                            )
+                        }
+                        AppActionMenu(
+                            groups = persistentListOf(
+                                AppActionGroup(
+                                    id = "audio_play_actions",
                                 actions = buildList {
                                     add(
                                         AppAction(
@@ -289,6 +297,7 @@ fun AudioPlayScreenContent(
                             icon = AppIcons.MoreVert,
                             contentDescription = stringResource(R.string.more),
                         )
+                    }
                     }
                 }
             }

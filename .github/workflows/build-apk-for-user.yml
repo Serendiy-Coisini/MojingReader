@@ -154,7 +154,7 @@ jobs:
           COMMIT_NUMBER: ${{ github.run_number }}
           APP_VERSION_NAME: ${{ steps.ver.outputs.version }}
 
-      - name: Losslessly Optimize APK Size (< 20MB), Align & Re-sign
+      - name: Losslessly Optimize APK Size, Preserve UTF-8 Assets, Align & Re-sign
         run: |
           set -euo pipefail
           APK_PATH="$GITHUB_WORKSPACE/app/build/outputs/apk/${{ env.PRODUCT }}/release"
@@ -175,7 +175,9 @@ jobs:
           python3 - "$ARM64_APK" "$OUT_DIR/raw-opt.apk" << 'PY'
           import sys, zipfile
           src, dst = sys.argv[1], sys.argv[2]
-          with zipfile.ZipFile(src, 'r') as zin, zipfile.ZipFile(dst, 'w') as zout:
+          # aapt2 写入 UTF-8 文件名时未置 EFS 0x800 标记，显式指定 metadata_encoding='utf-8'
+          # 防止 Python zipfile 按 CP437 误解码导致中文资源（如烟雨青墨.jpg、方正盛世楷书.ttf）乱码丢失。
+          with zipfile.ZipFile(src, 'r', metadata_encoding='utf-8') as zin, zipfile.ZipFile(dst, 'w') as zout:
               for info in zin.infolist():
                   fn = info.filename
                   if fn.startswith('META-INF/') and (
@@ -183,7 +185,7 @@ jobs:
                       fn.endswith('.EC') or fn == 'META-INF/MANIFEST.MF'
                   ):
                       continue
-                  data = zin.read(fn)
+                  data = zin.read(info)
                   new_info = zipfile.ZipInfo(filename=fn, date_time=info.date_time)
                   new_info.external_attr = info.external_attr
                   new_info.create_system = info.create_system
@@ -193,6 +195,13 @@ jobs:
                   else:
                       new_info.compress_type = zipfile.ZIP_DEFLATED
                       zout.writestr(new_info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+
+          with zipfile.ZipFile(dst, 'r') as zcheck:
+              names = set(zcheck.namelist())
+              for required in ('assets/bg/烟雨青墨.jpg', 'assets/font/方正盛世楷书.ttf'):
+                  if required not in names or zcheck.getinfo(required).file_size <= 0:
+                      raise SystemExit(f"关键内置中文资源校验失败: {required}")
+              print("Verified UTF-8 assets intact:", 'assets/bg/烟雨青墨.jpg', 'assets/font/方正盛世楷书.ttf')
           PY
 
           FINAL_ARM64="$OUT_DIR/${PREFIX}-${PRODUCT_TAG}-arm64-v8a.apk"
@@ -214,8 +223,8 @@ jobs:
           SIZE_BYTES=$(stat -c%s "$FINAL_ARM64")
           echo "Final signed arm64-v8a APK size: $SIZE_BYTES bytes ($(awk "BEGIN {printf \"%.2f MiB / %.2f MB\", $SIZE_BYTES/1048576, $SIZE_BYTES/1000000}"))"
           ls -lh "$OUT_DIR"
-          if [ "$SIZE_BYTES" -ge 20971520 ]; then
-            echo "ERROR: APK size ($SIZE_BYTES bytes) exceeds 20 MiB!"
+          if [ "$SIZE_BYTES" -ge 26214400 ]; then
+            echo "ERROR: APK size ($SIZE_BYTES bytes) exceeds 25 MiB!"
             exit 1
           fi
 

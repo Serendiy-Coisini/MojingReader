@@ -15,6 +15,7 @@ import okhttp3.Request
 import java.io.File
 
 private val fontFileRegex = Regex("(?i).*\\.(ttf|otf|ttc)")
+private val bundledUiOnlyFonts = setOf("number.ttf")
 
 /** 支持按需在线下载安装的精选阅读字体，不占用安装包初始体积。 */
 data class DownloadableFontPreset(
@@ -178,12 +179,53 @@ data class FontScanResult(
 )
 
 /**
+ * 将安装包 `assets/font` 内置的默认阅读字体（如方正盛世楷书）自动释放到应用私有字体目录，
+ * 保证开箱即作为已安装默认字体展示并可直接选用，其余扩展字体仍保持云端按需下载。
+ */
+fun ensureBundledFontsInstalled(context: Context) {
+    val dir = fontDir(context) ?: return
+    if (!dir.isDirectory && !dir.mkdirs()) return
+    val assetFonts = runCatching { context.assets.list("font").orEmpty() }.getOrDefault(emptyArray())
+    var extractedAny = false
+    for (name in assetFonts) {
+        if (name in bundledUiOnlyFonts || !isFontFileName(name)) continue
+        val target = File(dir, name)
+        if (isValidFontHeader(target)) continue
+        val tempFile = File(dir, "$name.tmp")
+        runCatching {
+            context.assets.open("font/$name").use { input ->
+                tempFile.outputStream().use { output ->
+                    input.copyTo(output, 64 * 1024)
+                }
+            }
+            if (!isValidFontHeader(tempFile)) {
+                error("内置字体文件头校验失败: $name")
+            }
+            target.delete()
+            if (!tempFile.renameTo(target)) {
+                tempFile.copyTo(target, overwrite = true)
+                tempFile.delete()
+            }
+            extractedAny = true
+        }.onFailure {
+            tempFile.delete()
+            target.delete()
+            AppLog.put("释放内置字体失败: $name", it)
+        }
+    }
+    if (extractedAny) {
+        ReaderAndroidPaintFactory.clearTypefaceCache()
+    }
+}
+
+/**
  * 扫描可用字体。
  *
  * 应用私有字体目录始终参与列表，因为「导入字体」的结果就放在那里，
  * 否则用户配置了字体文件夹之后就再也看不到导入的字体。
  */
 fun scanFontFiles(context: Context, folderUri: Uri?): FontScanResult {
+    ensureBundledFontsInstalled(context)
     val privateFonts = fontDir(context)?.listFileDocs { isFontFileName(it.name) }.orEmpty()
     if (folderUri == null) {
         return FontScanResult(privateFonts, FontFolderRead.NotConfigured)

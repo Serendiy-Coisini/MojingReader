@@ -8,8 +8,8 @@
     "enabled": true,
     "enabledExplore": true,
     "exploreUrl": "有声小说::https://www.ximalaya.com/revision/category/v2/albums?pageNum={{page}}&pageSize=20&sort=1&categoryId=3\n悬疑灵异::https://www.ximalaya.com/revision/category/v2/albums?pageNum={{page}}&pageSize=20&sort=1&categoryId=3&metadataValues=%E6%82%AC%E7%96%91",
-    "bookSourceComment": "喜马拉雅有声小说听书源（支持真人有声剧播放）",
-    "lastUpdateTime": 1798521952618,
+    "bookSourceComment": "喜马拉雅有声小说听书源（支持VIP会员解锁）：在听书页右上角点「登录」图标（或书源菜单→登录），通过官方网页登录会员账号后点右上角「✓」即可收听VIP付费章节",
+    "lastUpdateTime": 1798541100000,
     "respondTime": 260,
     "weight": 10,
     "searchUrl": "https://www.ximalaya.com/revision/search?core=album&spellchecker=true&rows=20&condition=relation&device=iPhone&fq=&paidFilter=false&kw={{key}}&page={{page}}",
@@ -35,13 +35,17 @@
     },
     "ruleToc": {
       "chapterList": "$.tracks.list",
-      "chapterName": "title",
-      "chapterUrl": "playPathAacv224||playPathAacv164||playUrl64||playUrl32",
-      "nextTocUrl": "@js:\nvar prefix = String(baseUrl).split(\"1/200\")[0];\nvar list = [];\nvar maxP = Math.min(30, JSON.parse(String(result)).tracks.maxPageId || 1);\nfor (var i = 2; i <= maxP; ++i) {\n  list.push(String(prefix + i + \"/200\"));\n}\nlist"
+      "chapterName": "$.title",
+      "chapterUrl": "$.trackId@js:\nvar tid = String(result);\nvar isPaid = String(java.getString('$.isPaid')) === 'true';\nvar direct = String(java.getString('$.playPathAacv224') || java.getString('$.playPathAacv164') || java.getString('$.playUrl64') || java.getString('$.playUrl32') || '');\nif (!isPaid && direct) {\n  'https://www.ximalaya.com/revision/time?tid=' + tid + '&play=' + encodeURIComponent(direct);\n} else {\n  'https://mpay.ximalaya.com/mobile/track/pay/' + tid + '/{{Date.now()}}?device=pc&isBackend=true&_={{Date.now()}}';\n}",
+      "nextTocUrl": "@js:\nvar prefix = String(baseUrl).split(\"1/200\")[0];\nvar list = [];\nvar maxP = Math.min(30, JSON.parse(String(result)).tracks.maxPageId || 1);\nfor (var i = 2; i <= maxP; ++i) {\n  list.push(String(prefix + i + \"/200\"));\n}\nlist",
+      "isVip": "$.isPaid@js:\nString(result) === 'true' && String(java.getString('$.isFree')) !== 'true'"
     },
     "ruleContent": {
-      "content": "@js:baseUrl"
-    }
+      "content": "@js:\nif (baseUrl.indexOf('&play=') > -1) {\n  decodeURIComponent(baseUrl.split('&play=')[1].split('&')[0]);\n} else {\n  var data = JSON.parse(String(result));\n  if (Number(data.ret) !== 0 || !data.fileId || !data.ep) {\n    var ck = String(cookie.getCookie('https://www.ximalaya.com') || '');\n    if (ck.indexOf('_token') === -1) {\n      throw new Packages.io.legado.app.exception.NoStackTraceException('该章节为喜马拉雅VIP付费章节，请点右上角登录图标登录会员账号后收听');\n    }\n    throw new Packages.io.legado.app.exception.NoStackTraceException('喜马拉雅VIP鉴权未通过：' + (data.msg || ('错误码 ' + data.ret)) + '（请确认会员有效或该专辑无需单独购买）');\n  }\n  var seed = Number(data.seed);\n  var pool = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ/\\\\:._-1234567890';\n  var mixed = '';\n  var total = pool.length;\n  for (var i = 0; i < total; i++) {\n    seed = (seed * 211 + 30031) % 65536;\n    var idx = Math.floor((seed / 65536) * pool.length);\n    mixed += pool.charAt(idx);\n    pool = pool.slice(0, idx) + pool.slice(idx + 1);\n  }\n  var parts = String(data.fileId).split('*');\n  var filePath = '';\n  for (var j = 0; j < parts.length; j++) {\n    if (!parts[j]) continue;\n    var chIdx = parseInt(parts[j], 10);\n    if (!isNaN(chIdx) && chIdx >= 0 && chIdx < mixed.length) {\n      filePath += mixed.charAt(chIdx);\n    }\n  }\n  if (filePath.charAt(0) !== '/') filePath = '/' + filePath;\n  var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';\n  var cleanEp = String(data.ep).replace(/[^A-Za-z0-9+/]/g, '');\n  var epBytes = [];\n  var p = 0;\n  while (p < cleanEp.length) {\n    var c1 = chars.indexOf(cleanEp.charAt(p++));\n    var c2 = chars.indexOf(cleanEp.charAt(p++));\n    var c3 = p < cleanEp.length ? chars.indexOf(cleanEp.charAt(p++)) : -1;\n    var c4 = p < cleanEp.length ? chars.indexOf(cleanEp.charAt(p++)) : -1;\n    var n = (c1 << 18) | (c2 << 12) | ((c3 > -1 ? c3 : 0) << 6) | (c4 > -1 ? c4 : 0);\n    epBytes.push((n >> 16) & 255);\n    if (c3 > -1) epBytes.push((n >> 8) & 255);\n    if (c4 > -1) epBytes.push(n & 255);\n  }\n  var key = 'xkt3a41psizxrh9l';\n  var s = [];\n  for (var k = 0; k < 256; k++) s[k] = k;\n  var q = 0;\n  for (var m = 0; m < 256; m++) {\n    q = (q + s[m] + key.charCodeAt(m % key.length)) % 256;\n    var t1 = s[m]; s[m] = s[q]; s[q] = t1;\n  }\n  var a = 0, b = 0, plain = '';\n  for (var y = 0; y < epBytes.length; y++) {\n    a = (a + 1) % 256;\n    b = (b + s[a]) % 256;\n    var t2 = s[a]; s[a] = s[b]; s[b] = t2;\n    plain += String.fromCharCode(epBytes[y] ^ s[(s[a] + s[b]) % 256]);\n  }\n  var segs = plain.split('-');\n  var buyKey = segs[0] || '';\n  var sign = segs[1] || '';\n  var token = segs[2] || '';\n  var timestamp = segs[3] || '';\n  var domain = String(data.domain || 'https://audiopay.cos.tx.xmcdn.com').replace(/^http:\\/\\//i, 'https://');\n  var ver = data.apiVersion || '1.0.0';\n  domain + '/download/' + ver + filePath +\n    '?sign=' + encodeURIComponent(sign) +\n    '&buy_key=' + encodeURIComponent(buyKey) +\n    '&token=' + encodeURIComponent(token) +\n    '&timestamp=' + encodeURIComponent(timestamp) +\n    '&duration=' + encodeURIComponent(data.duration || 0);\n}"
+    },
+    "enabledCookieJar": true,
+    "loginUrl": "https://passport.ximalaya.com/page/m/login?fromUri=https%3A%2F%2Fm.ximalaya.com",
+    "header": "@js:\nvar ck = String(cookie.getCookie('https://www.ximalaya.com') || '');\nvar h = {\n  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',\n  'Referer': 'https://www.ximalaya.com/'\n};\nif (ck) h['Cookie'] = ck;\nJSON.stringify(h)"
   },
   {
     "bookSourceUrl": "https://book.qq.com#🎃",

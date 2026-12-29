@@ -85,11 +85,16 @@ object ReadSessionState {
             else -> 0
         }
         return BackgroundSnapshot(drawable, meanColor).also { snapshot ->
-            if (key != null) {
+            if (key != null && (key.bgType == 0 || drawable is BitmapDrawable)) {
                 cachedKey = key
                 cachedSnapshot = snapshot
             }
         }
+    }
+
+    fun invalidateBackgroundCache() {
+        cachedKey = null
+        cachedSnapshot = null
     }
 
     fun applyBackground(snapshot: BackgroundSnapshot) {

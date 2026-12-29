@@ -27,8 +27,9 @@ by appCtx.getSharedPreferences("local", Context.MODE_PRIVATE) {
     private const val TXT_TOC_RULE_VERSION = 5
     private const val RSS_SOURCE_VERSION = 7
     private const val DICT_RULE_VERSION = 3
-    private const val BOOK_SOURCE_VERSION = 4
+    private const val BOOK_SOURCE_VERSION = 5
     private const val REPLACE_RULE_VERSION = 1
+    private const val READ_CONFIG_VERSION = 1
 
     private val localPreferencesRepository: SettingsRepository
         by lazy { get(SettingsRepository::class.java) }
@@ -124,6 +125,9 @@ by appCtx.getSharedPreferences("local", Context.MODE_PRIVATE) {
     val needUpReplaceRules: Boolean
         get() = getInt("replaceRuleVersion", 0) < REPLACE_RULE_VERSION
 
+    val needUpReadConfigs: Boolean
+        get() = getInt("readConfigVersion", 0) < READ_CONFIG_VERSION
+
     fun markHttpTTSUpToDate() = markDefaultDataVersion("httpTtsVersion", HTTP_TTS_VERSION)
 
     fun markTxtTocRuleUpToDate() = markDefaultDataVersion("txtTocRuleVersion", TXT_TOC_RULE_VERSION)
@@ -135,6 +139,8 @@ by appCtx.getSharedPreferences("local", Context.MODE_PRIVATE) {
     fun markBookSourcesUpToDate() = markDefaultDataVersion("bookSourceVersion", BOOK_SOURCE_VERSION)
 
     fun markReplaceRulesUpToDate() = markDefaultDataVersion("replaceRuleVersion", REPLACE_RULE_VERSION)
+
+    fun markReadConfigsUpToDate() = markDefaultDataVersion("readConfigVersion", READ_CONFIG_VERSION)
 
     private fun markDefaultDataVersion(versionKey: String, version: Int) {
         if (getInt(versionKey, 0) < version) {

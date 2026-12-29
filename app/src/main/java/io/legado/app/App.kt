@@ -54,6 +54,7 @@ import io.legado.app.help.DefaultData
 import io.legado.app.help.DispatchersMonitor
 import io.legado.app.help.LifecycleHelp
 import io.legado.app.help.RuleBigDataHelp
+import io.legado.app.help.ensureBundledFontsInstalled
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.config.AppConfigStore
 import io.legado.app.help.config.AppConfig
@@ -236,8 +237,9 @@ class App : Application(), SingletonImageLoader.Factory {
         }
         Coroutine.async(executeContext = Dispatchers.IO) {
             awaitMainFirstFrameForStartup()
-            // 首帧渲染完成后立即在后台预热阅读器主字体与阅读背景，消除点击书籍时的首帧解码卡顿
+            // 首帧渲染完成后立即释放内置默认字体并预热阅读器主字体与阅读背景，消除点击书籍时的首帧解码卡顿
             runCatching {
+                ensureBundledFontsInstalled(this@App)
                 val textFont = ReadBookConfig.textFont
                 if (textFont.isNotBlank()) {
                     ReaderAndroidPaintFactory.loadTypeface(textFont, 400, false)

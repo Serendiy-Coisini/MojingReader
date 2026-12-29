@@ -8,6 +8,7 @@ import io.legado.app.data.entities.KeyboardAssist
 import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.data.entities.RssSource
 import io.legado.app.data.entities.TxtTocRule
+import io.legado.app.domain.gateway.ReadStyleGateway
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.config.ThemeConfigStore
@@ -15,10 +16,12 @@ import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.config.parseReadStyleConfigList
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.model.BookCover
+import io.legado.app.model.ReadSessionState
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.printOnDebug
+import org.koin.core.context.GlobalContext
 import splitties.init.appCtx
 
 object DefaultData {
@@ -54,6 +57,11 @@ object DefaultData {
                 ::importDefaultReplaceRules,
                 LocalConfig::markReplaceRulesUpToDate
             )
+            migrate(
+                LocalConfig.needUpReadConfigs,
+                ::importDefaultReadConfigs,
+                LocalConfig::markReadConfigsUpToDate
+            )
         }.onError {
             it.printOnDebug()
         }
@@ -62,7 +70,8 @@ object DefaultData {
     private val hasPendingMigration: Boolean
         get() = LocalConfig.needUpHttpTTS || LocalConfig.needUpTxtTocRule ||
                 LocalConfig.needUpRssSources || LocalConfig.needUpDictRule ||
-                LocalConfig.needUpBookSources || LocalConfig.needUpReplaceRules
+                LocalConfig.needUpBookSources || LocalConfig.needUpReplaceRules ||
+                LocalConfig.needUpReadConfigs
 
     private fun migrate(needed: Boolean, import: () -> Unit, mark: () -> Unit) {
         if (!needed) return
@@ -198,7 +207,7 @@ object DefaultData {
         val allExisting = appDb.bookSourceDao.all
         val obsolete = allExisting.filter { source ->
             val tag = "${source.bookSourceName} ${source.bookSourceGroup.orEmpty()} ${source.bookSourceUrl}"
-            (previousVersion in 1..3 && source.bookSourceUrl !in validUrls) ||
+            (previousVersion in 1..4 && source.bookSourceUrl !in validUrls) ||
                 lowQualityBookSourceRegex.containsMatchIn(tag)
         }
         if (obsolete.isNotEmpty()) {
@@ -215,6 +224,18 @@ object DefaultData {
             appDb.replaceRuleDao.insert(*replaceRules.toTypedArray())
             ContentProcessor.upReplaceRules()
         }
+    }
+
+    fun importDefaultReadConfigs() {
+        ensureBundledFontsInstalled(appCtx)
+        val gateway = runCatching { GlobalContext.get().get<ReadStyleGateway>() }.getOrNull()
+        if (gateway != null && gateway.currentState.selectedIndex == 0) {
+            val cur = ReadBookConfig.durConfig
+            if (cur.bgType != 1 || cur.bgStr != "烟雨青墨.jpg" || cur.textFont.isBlank()) {
+                gateway.applyPreset(0)
+            }
+        }
+        ReadSessionState.invalidateBackgroundCache()
     }
 
 }

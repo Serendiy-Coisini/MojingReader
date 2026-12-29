@@ -283,7 +283,14 @@ class SourceLoginViewModel(
 
     private fun confirm() {
         if (_uiState.value.mode == SourceLoginMode.Web) {
-            _uiState.update { it.copy(checkingCookie = true) }
+            _uiState.value.webUrl?.let(::saveCookie)
+            val key = source?.getKey()
+            if (!key.isNullOrBlank() && CookieStore.getCookie(key).isNotBlank()) {
+                _effects.tryEmit(SourceLoginEffect.ShowMessage(application.getString(R.string.success)))
+                _effects.tryEmit(SourceLoginEffect.Finish)
+            } else {
+                _uiState.update { it.copy(checkingCookie = true) }
+            }
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
@@ -326,11 +333,18 @@ class SourceLoginViewModel(
     }
 
     private fun saveCookie(url: String) {
-        source?.let {
-            CookieStore.setCookie(
-                it.getKey(),
-                CookieManager.getInstance().getCookie(url)
-            )
+        source?.let { currentSource ->
+            val cookieManager = CookieManager.getInstance()
+            runCatching { cookieManager.flush() }
+            val key = currentSource.getKey()
+            val keyCookie = cookieManager.getCookie(key).orEmpty()
+            val pageCookie = cookieManager.getCookie(url).orEmpty()
+            if (keyCookie.isNotBlank()) {
+                CookieStore.replaceCookie(key, keyCookie)
+            }
+            if (pageCookie.isNotBlank()) {
+                CookieStore.replaceCookie(key, pageCookie)
+            }
         }
     }
 }
