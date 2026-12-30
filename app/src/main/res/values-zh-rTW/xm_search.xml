@@ -1,0 +1,8 @@
+<resources>
+    <string name="xm_search_entry">搜尋喜馬拉雅全部有聲書</string>
+    <string name="xm_search_title">喜馬拉雅全站搜尋</string>
+    <string name="xm_search_hint">書名、主播或關鍵字</string>
+    <string name="xm_search_empty">找不到相關專輯</string>
+    <string name="xm_search_count">已載入 %1$d 張專輯 · 第 %2$d 頁</string>
+    <string name="xm_search_end">已顯示全部結果</string>
+</resources>

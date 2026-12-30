@@ -1,0 +1,8 @@
+<resources>
+    <string name="xm_search_entry">Search all Ximalaya audiobooks</string>
+    <string name="xm_search_title">Ximalaya search</string>
+    <string name="xm_search_hint">Title, host or keyword</string>
+    <string name="xm_search_empty">No albums found</string>
+    <string name="xm_search_count">%1$d albums · Page %2$d</string>
+    <string name="xm_search_end">End of results</string>
+</resources>
