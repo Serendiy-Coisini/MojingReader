@@ -8,7 +8,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import io.legado.app.domain.usecase.XIMALAYA_SOURCE
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -519,6 +521,19 @@ fun ExploreSourceHeader(
                     onDismissRequest = { showMenu = false },
                     trigger = {},
                 )
+            }
+        }
+        if (isExpanded && item.bookSourceUrl == XIMALAYA_SOURCE) {
+            val label = stringResource(R.string.xm_search_entry)
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = onSearch)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                AppIcon(imageVector = Icons.Default.Search, contentDescription = null, tint = contentColor)
+                AppText(text = label, style = LegadoTheme.typography.bodyLarge, color = contentColor)
             }
         }
     }

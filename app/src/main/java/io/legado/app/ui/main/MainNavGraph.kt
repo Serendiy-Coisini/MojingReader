@@ -125,6 +125,8 @@ import io.legado.app.ui.book.readaloud.morph.ReadAloudMorphState
 import io.legado.app.ui.book.readaloud.player.rememberPlayerThemeOverride
 import io.legado.app.ui.book.search.SearchIntent
 import io.legado.app.ui.book.search.SearchRouteScreen
+import io.legado.app.domain.usecase.XIMALAYA_SOURCE
+import io.legado.app.feature.explore.AlbumSearchRoute
 import io.legado.app.ui.book.search.SearchViewModel
 import io.legado.app.ui.book.searchContent.SearchContentRouteScreen
 import io.legado.app.ui.book.searchContent.SearchContentViewModel
@@ -1364,6 +1366,21 @@ fun MainActivity.mainEntryProvider(
         metadata = ListDetailSceneStrategy.dynamicPairKey() +
             ListDetailSceneStrategy.containerPane()
     ) { route ->
+        if (route.key.isNullOrBlank() &&
+            route.scopeRaw?.let { BookSearchScope(it).sourceUrls.singleOrNull() } == XIMALAYA_SOURCE
+        ) {
+            AlbumSearchRoute(
+                onBack = { if (backStack.lastOrNull() == route) onNavigateBack() },
+                onAlbum = { album ->
+                    onNavigateToRoute(MainRouteBookInfo(
+                        name = album.title, author = album.host, bookUrl = album.url,
+                        origin = XIMALAYA_SOURCE, coverPath = album.cover, sharedCoverKey = null
+                    ))
+                },
+                active = backStack.lastOrNull() == route
+            )
+            return@entry
+        }
         val searchViewModel = koinViewModel<SearchViewModel>()
 
         LaunchedEffect(route.key, route.scopeRaw, searchViewModel) {

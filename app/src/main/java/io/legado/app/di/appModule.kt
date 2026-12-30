@@ -294,6 +294,8 @@ import io.legado.app.ui.book.readaloud.cloudtts.CloudTtsViewModel
 import io.legado.app.ui.book.readaloud.player.ReadAloudPlayerCoordinator
 import io.legado.app.ui.book.readaloud.player.ReadAloudPlayerViewModel
 import io.legado.app.ui.book.search.SearchViewModel
+import io.legado.app.feature.explore.AlbumSearchViewModel
+import io.legado.app.domain.usecase.SearchAlbumsUseCase
 import io.legado.app.domain.usecase.BookSearchSessionManager
 import io.legado.app.help.LifecycleHelp
 import io.legado.app.ui.book.searchContent.SearchContentViewModel
@@ -886,6 +888,8 @@ val appModule = module {
     viewModelOf(::ExploreMainViewModel)
     viewModelOf(::RssViewModel)
     viewModelOf(::SearchViewModel)
+    singleOf(::SearchAlbumsUseCase)
+    viewModelOf(::AlbumSearchViewModel)
     viewModelOf(::BookCacheManageViewModel)
     viewModelOf(::CacheMaintenanceViewModel)
     viewModelOf(::OrphanRecoveryViewModel)

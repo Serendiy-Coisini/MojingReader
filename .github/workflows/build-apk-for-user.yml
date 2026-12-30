@@ -106,7 +106,7 @@ jobs:
         id: ver
         run: |
           subject=$(git log -1 --format=%s)
-          if [[ "$subject" =~ ^release:\ ([0-9]+\.[0-9]+)($|[[:space:]]) ]]; then
+          if [[ "$subject" =~ ^release:\ ([0-9]+\.[0-9]+(\.[0-9]+)?)($|[[:space:]]) ]]; then
             VERSION="${BASH_REMATCH[1]}"
           else
             VERSION="3.$((GITHUB_RUN_NUMBER - 2))"
@@ -257,7 +257,7 @@ jobs:
             [[ "$info" == *"name='io.legato.kazusa'"* ]]
             [[ "$info" == *"versionCode='$((10000 + GITHUB_RUN_NUMBER))'"* ]]
             version=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<< "$info")
-            [[ "$version" =~ ^[0-9]+\.[0-9]+$ ]]
+            [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
             test "$apk" = "dist/legado-$version-$product-arm64-v8a.apk"
             test "${expected:-$version}" = "$version"
             expected=$version
