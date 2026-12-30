@@ -1,6 +1,10 @@
 package io.legado.app.help
 
 import android.app.Application
+import io.legado.app.data.entities.BookSource
+import io.legado.app.data.entities.HttpTTS
+import io.legado.app.utils.GSON
+import io.legado.app.utils.fromJsonObject
 import io.legado.app.web.utils.AssetsWeb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -23,8 +27,38 @@ class DefaultAssetPathsTest {
     }
 
     @Test
+    fun retiredVoicesMatchOnlyOriginalPresets() {
+        val assets = RuntimeEnvironment.getApplication().assets
+        val presets = assets.open("defaultData/retiredHttpTTS.json").bufferedReader().use {
+            HttpTTS.fromJsonArray(it.readText()).getOrThrow()
+        }
+        assertTrue(presets.isNotEmpty())
+        for (preset in presets) {
+            assertTrue(DefaultData.isRetiredHttpTts(preset.copy(lastUpdateTime = 1)))
+            val restored = GSON.fromJsonObject<HttpTTS>(GSON.toJson(preset)).getOrThrow()
+            assertTrue(DefaultData.isRetiredHttpTts(restored))
+            assertTrue(!DefaultData.isRetiredHttpTts(preset.copy(speed = 8)))
+            assertTrue(!DefaultData.isRetiredHttpTts(preset.copy(url = "https://example.org/custom")))
+            assertTrue(!DefaultData.isRetiredHttpTts(preset.copy(id = 42)))
+        }
+    }
+
+    @Test
+    fun legacyAudioUpgradePreservesUserEditsAndIsIdempotent() {
+        val json = """{"bookSourceUrl": "https://www.ximalaya.com", "lastUpdateTime": 1798521952618, "ruleToc": {"chapterList": "$.tracks.list", "chapterName": "title", "chapterUrl": "playPathAacv224||playPathAacv164||playUrl64||playUrl32", "nextTocUrl": "@js:\nvar prefix = String(baseUrl).split(\"1/200\")[0];\nvar list = [];\nvar maxP = Math.min(30, JSON.parse(String(result)).tracks.maxPageId || 1);\nfor (var i = 2; i <= maxP; ++i) {\n  list.push(String(prefix + i + \"/200\"));\n}\nlist"}, "ruleContent": {"content": "@js:baseUrl"}}"""
+        val old = GSON.fromJsonObject<BookSource>(json).getOrThrow()
+            .copy(enabled = false, bookSourceGroup = "我的分组")
+        val upgraded = DefaultData.upgradeBundledAudioSource(old)
+        assertTrue(!upgraded.enabled)
+        assertEquals("我的分组", upgraded.bookSourceGroup)
+        assertTrue(!upgraded.ruleContent?.subContent.isNullOrBlank())
+        assertTrue(DefaultData.upgradeBundledAudioSource(upgraded) === upgraded)
+        val edited = old.copy(loginUrl = "https://example.org/login")
+        assertTrue(DefaultData.upgradeBundledAudioSource(edited) === edited)
+    }
+
+    @Test
     fun bundledDefaultsLoadWithoutHostFilesystemSeparators() {
-        assertTrue(DefaultData.httpTTS.isNotEmpty())
         assertTrue(DefaultData.readConfigs.isNotEmpty())
         assertTrue(DefaultData.txtTocRules.isNotEmpty())
         assertTrue(DefaultData.themeConfigs.isNotEmpty())

@@ -1005,7 +1005,10 @@ class ReadBookViewModel(
                 setFontFolder(intent.uri.toString())
                 _uiState.update { it.withSheet(ReadBookSheet.FontSelect) }
             }
-            is ReadBookIntent.SureNewProgress -> ReadBook.setProgress(intent.progress)
+            is ReadBookIntent.SureNewProgress -> {
+                // 弹窗期间自动翻页、朗读或切书后，旧确认不得回退当前进度。
+                if (canAdvanceTo(intent.progress)) ReadBook.setProgress(intent.progress)
+            }
             is ReadBookIntent.SureSyncProgress -> ReadBook.setProgress(intent.progress)
             is ReadBookIntent.AddBookmark -> bookmarkDelegate.addForCurrentPage()
             is ReadBookIntent.ToggleBookmark -> bookmarkDelegate.toggleForCurrentPage()
@@ -1719,9 +1722,8 @@ class ReadBookViewModel(
             NetworkUtils.isAvailable() &&
             !justInitData
         ) {
-            ReadBook.syncProgress(newProgressAction = { progress ->
-                sureNewProgress(progress)
-            })
+            // 断网重连只补传本地进度。拉取提示留在开书时，阅读中仍可从菜单手动拉取。
+            ReadBook.syncProgress()
         }
     }
 
@@ -1780,7 +1782,14 @@ class ReadBookViewModel(
         loadDelegate.doLoadChapterList(book)
     }
 
+    private fun canAdvanceTo(progress: BookProgress): Boolean {
+        val book = ReadBook.book ?: return false
+        return progress.canAdvance(book, ReadBook.durChapterIndex, ReadBook.durChapterPos, ReadBook.chapterSize)
+    }
+
     private fun sureNewProgress(progress: BookProgress) {
+        if (!canAdvanceTo(progress) || _uiState.value.activeDialog != null) return
+        if (!readingProgressSyncDelegate.claimAutoPrompt(progress)) return
         _uiState.update {
             it.copy(activeDialog = ReadBookDialog.ConfirmRestoreProgress(progress))
         }

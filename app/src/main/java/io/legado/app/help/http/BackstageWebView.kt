@@ -185,6 +185,8 @@ class BackstageWebView(
             Coroutine.async(executeContext = IO) {
                 val domain = io.legado.app.utils.NetworkUtils.getSubDomainOrNull(it) ?: return@async
                 if (domain != io.legado.app.utils.NetworkUtils.getSubDomainOrNull(url)) return@async
+                // 喜马拉雅由网页登录页保存移动站会话，不用后台访客响应覆盖它。
+                if (domain == "ximalaya.com") return@async
                 val cookie = CookieManager.getInstance().getCookie(url)
                 if (!cookie.isNullOrBlank()) {
                     CookieStore.replaceCookie(it, cookie)
@@ -234,7 +236,11 @@ class BackstageWebView(
             handler: SslErrorHandler?,
             error: SslError?
         ) {
-            handler?.proceed()
+            if (io.legado.app.utils.NetworkUtils.getSubDomainOrNull(tag.orEmpty()) == "ximalaya.com") {
+                handler?.cancel()
+            } else {
+                handler?.proceed()
+            }
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -379,7 +385,11 @@ class BackstageWebView(
             handler: SslErrorHandler?,
             error: SslError?
         ) {
-            handler?.proceed()
+            if (io.legado.app.utils.NetworkUtils.getSubDomainOrNull(tag.orEmpty()) == "ximalaya.com") {
+                handler?.cancel()
+            } else {
+                handler?.proceed()
+            }
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {

@@ -21,7 +21,10 @@ import io.legado.app.help.book.update
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.ReadSettingsGateway
 import io.legado.app.help.coroutine.Coroutine
+import io.legado.app.exception.NoStackTraceException
 import io.legado.app.model.webBook.WebBook
+import io.legado.app.model.webBook.optionalAudioTranscript
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import io.legado.app.service.AudioPlayService
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.startService
@@ -194,6 +197,8 @@ object AudioPlay : CoroutineScope by MainScope() {
         val index = durChapterIndex
         if (chapterLoad?.let { it.bookUrl == bookUrl && it.index == index } == true) return
         if (chapterLoad != null) cancelChapterLoad()
+        durLyric = null
+        callback?.upLyric(null)
 
         val job = launch(start = CoroutineStart.LAZY) {
             val requestJob = coroutineContext.job
@@ -207,26 +212,43 @@ object AudioPlay : CoroutineScope by MainScope() {
                     skipTo(index + 1)
                     return@launch
                 }
-                val content = withContext(IO) { WebBook.getContentAwait(source, currentBook, chapter) }
+                val direct = freeAudioUrl(source.bookSourceUrl, chapter.url, chapter.isVip)
+                val content = direct ?: withContext(IO) {
+                    WebBook.getContentAwait(source, currentBook, chapter)
+                }
                 if (!isCurrentChapterLoad(bookUrl, index, requestJob)) return@launch
-                if (content.isEmpty()) {
+                if (content.isBlank()) {
                     appCtx.toastOnUi("未获取到资源链接")
                     return@launch
                 }
                 durPlayUrl = content
-                durLyric = chapter.getVariable("lyric").takeIf { it.isNotBlank() }
                 upPlayUrl()
                 playbackRequested = true
-                // 重新加载歌词，确保循环播放时歌词进度重置
-                callback?.upLyric(durLyric)
+                // 免费章节已由目录给出播放地址，不等待文稿接口，也不依赖上一章的登录结果。
+                if (direct != null && direct != chapter.url && !source.ruleContent?.subContent.isNullOrBlank()) {
+                    withContext(IO) {
+                        optionalAudioTranscript {
+                            WebBook.getContentAwait(source, currentBook, chapter, needSave = false)
+                        }
+                    }
+                }
+                val lyric = withContext(IO) { chapter.getVariable("lyric").takeIf { it.isNotBlank() } }
+                if (!isCurrentChapterLoad(bookUrl, index, requestJob)) return@launch
+                durLyric = lyric
+                callback?.upLyric(lyric)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                AppLog.put("获取资源链接出错\n$error", error, true)
+                if (isCurrentChapterLoad(bookUrl, index, requestJob)) {
+                    AppLog.put(audioLoadErrorMessage(error), error, true)
+                }
             } finally {
                 if (chapterLoad?.job === requestJob) {
                     chapterLoad = null
                     if (!playbackRequested) {
+                        durPlayUrl = ""
+                        status = Status.STOP
+                        postEvent(EventBus.AUDIO_STATE, Status.STOP)
                         upLoading(false)
                         durLyric = null
                         callback?.upLyric(null)
@@ -348,10 +370,11 @@ object AudioPlay : CoroutineScope by MainScope() {
     fun skipTo(index: Int) {
         if (index !in 0 until simulatedChapterSize) return
         stopPlay()
+        seekSaveJob?.cancel()
         durChapterIndex = index
         durChapterPos = 0
         durPlayUrl = ""
-        saveRead()
+        // 由服务在媒体就绪后保存新章节，未授权或失效的链接不覆盖最后可播放位置。
         loadPlayUrl()
     }
 
@@ -361,40 +384,14 @@ object AudioPlay : CoroutineScope by MainScope() {
 
     fun next() {
         if (simulatedChapterSize <= 0) return
-        stopPlay()
         when (playMode) {
             PlayMode.LIST_END_STOP -> {
-                if (durChapterIndex + 1 < simulatedChapterSize) {
-                    durChapterIndex += 1
-                    durChapterPos = 0
-                    durPlayUrl = ""
-                    saveRead()
-                    loadPlayUrl()
-                }
+                if (durChapterIndex + 1 < simulatedChapterSize) skipTo(durChapterIndex + 1)
+                else stopPlay()
             }
-
-            PlayMode.SINGLE_LOOP -> {
-                durChapterPos = 0
-                durPlayUrl = ""
-                saveRead()
-                loadPlayUrl()
-            }
-
-            PlayMode.RANDOM -> {
-                durChapterIndex = (0 until simulatedChapterSize).random()
-                durChapterPos = 0
-                durPlayUrl = ""
-                saveRead()
-                loadPlayUrl()
-            }
-
-            PlayMode.LIST_LOOP -> {
-                durChapterIndex = (durChapterIndex + 1) % simulatedChapterSize
-                durChapterPos = 0
-                durPlayUrl = ""
-                saveRead()
-                loadPlayUrl()
-            }
+            PlayMode.SINGLE_LOOP -> skipTo(durChapterIndex)
+            PlayMode.RANDOM -> skipTo((0 until simulatedChapterSize).random())
+            PlayMode.LIST_LOOP -> skipTo((durChapterIndex + 1) % simulatedChapterSize)
         }
     }
 
@@ -525,3 +522,23 @@ object AudioPlay : CoroutineScope by MainScope() {
     }
 
 }
+
+/** 只识别两代内置目录已经返回的免费直链。锁定章节继续走书源授权流程。 */
+internal fun freeAudioUrl(source: String, chapterUrl: String, isVip: Boolean): String? {
+    if (isVip || source != "https://www.ximalaya.com") return null
+    val page = chapterUrl.toHttpUrlOrNull() ?: return null
+    // 更早的免费目录直接保存 CDN 地址，没有文稿查询参数。
+    if (page.host.endsWith(".xmcdn.com") && page.encodedPath.substringAfterLast('.')
+            .lowercase() in setOf("m4a", "mp3", "aac")
+    ) return chapterUrl
+    if (!page.isHttps) return null
+    val legacy = page.host == "www.ximalaya.com" && page.encodedPath == "/revision/time"
+    val tabs = page.host == "mobile.ximalaya.com" &&
+        page.encodedPath.matches(Regex("/mobile-playpage/playpage/tabs/[0-9]+/web"))
+    if (!legacy && !tabs) return null
+    return page.queryParameter("play")?.takeIf { it.toHttpUrlOrNull() != null }
+}
+
+internal fun audioLoadErrorMessage(error: Throwable): String =
+    generateSequence(error) { it.cause }.take(12).filterIsInstance<NoStackTraceException>()
+        .lastOrNull()?.message?.takeIf { it.isNotBlank() } ?: "获取资源链接出错"

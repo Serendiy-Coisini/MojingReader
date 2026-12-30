@@ -14,6 +14,7 @@ import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
+import io.legado.app.help.DefaultData
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.data.entities.BookMarking
@@ -1525,7 +1526,7 @@ object Restore : KoinComponent {
         if ("bookSource" in selectedCategories && BackupConfig.dbIsNotIgnored("bookSource")) {
             restoreCategory("bookSource") {
                 readJsonListOrNull<BookSource>(rootPath, "bookSource.json")?.let {
-                    appDb.bookSourceDao.insert(*it.toTypedArray())
+                    appDb.bookSourceDao.insert(*it.map(DefaultData::upgradeBundledAudioSource).toTypedArray())
                 }
             }
         }
@@ -2751,7 +2752,8 @@ object Restore : KoinComponent {
             // 不能把损坏的新备份当成旧备份忽略，否则会静默丢失排除状态。
             GSON.fromJsonArray<ReadAloudVoiceEntity>(voicesFile.readText()).getOrThrow()
         } else null
-        get<HttpTtsRepository>().restore(sources.zip(drafts), voices)
+        val entries = sources.zip(drafts).filterNot { (source, _) -> DefaultData.isRetiredHttpTts(source) }
+        get<HttpTtsRepository>().restore(entries, voices)
     }
 
     private inline fun <reified T> readJsonListOrNull(

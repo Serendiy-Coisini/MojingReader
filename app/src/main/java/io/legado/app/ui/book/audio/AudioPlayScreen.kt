@@ -123,16 +123,7 @@ fun AudioPlayScreenContent(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val hasTranscript = state.lyricLines.isNotEmpty()
-    val horizontalPagerState = rememberPagerState(
-        initialPage = 1,
-        pageCount = { if (hasTranscript) 3 else 2 },
-    )
-    LaunchedEffect(hasTranscript) {
-        if (!hasTranscript && horizontalPagerState.currentPage > 1) {
-            horizontalPagerState.scrollToPage(1)
-        }
-    }
+    val horizontalPagerState = rememberPagerState(initialPage = 1, pageCount = { 3 })
     TrackPlayerMorphCoverPage(horizontalPagerState)
     val pagerHazeState = remember { HazeState() }
     val hazeEnabled =
@@ -192,26 +183,24 @@ fun AudioPlayScreenContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        if (hasTranscript) {
-                            val onTranscriptPage = horizontalPagerState.currentPage == 2
-                            SmallAnimatedButton(
-                                checked = onTranscriptPage,
-                                icon = Icons.AutoMirrored.Filled.Article,
-                                text = stringResource(R.string.audio_play_transcript),
-                                contentDescription = stringResource(R.string.audio_play_transcript),
-                                onCheckedChange = {
-                                    scope.launch {
-                                        horizontalPagerState.animateScrollToPage(
-                                            page = if (onTranscriptPage) 1 else 2,
-                                            animationSpec = tween(
-                                                durationMillis = 300,
-                                                easing = FastOutSlowInEasing,
-                                            ),
-                                        )
-                                    }
-                                },
-                            )
-                        }
+                        val onTranscriptPage = horizontalPagerState.currentPage == 2
+                        SmallAnimatedButton(
+                            checked = onTranscriptPage,
+                            icon = Icons.AutoMirrored.Filled.Article,
+                            text = stringResource(R.string.audio_play_transcript),
+                            contentDescription = stringResource(R.string.audio_play_transcript),
+                            onCheckedChange = {
+                                scope.launch {
+                                    horizontalPagerState.animateScrollToPage(
+                                        page = if (onTranscriptPage) 1 else 2,
+                                        animationSpec = tween(
+                                            durationMillis = 300,
+                                            easing = FastOutSlowInEasing,
+                                        ),
+                                    )
+                                }
+                            },
+                        )
                         if (state.canLogin) {
                             MediumPlainButton(
                                 onClick = { onIntent(AudioPlayIntent.Login) },
@@ -494,11 +483,13 @@ fun AudioPlayScreenContent(
                     )
 
                     1 -> AudioCoverPage(state, pageContentPadding)
-                    else -> AudioLyricPage(
-                        state = state,
-                        contentPadding = pageContentPadding,
-                        onIntent = onIntent,
-                    )
+                    else -> androidx.compose.runtime.key(state.bookUrl, state.chapterIndex) {
+                        AudioLyricPage(
+                            state = state,
+                            contentPadding = pageContentPadding,
+                            onIntent = onIntent,
+                        )
+                    }
                 }
             }
         }
@@ -549,6 +540,25 @@ private fun AudioLyricPage(
     contentPadding: PaddingValues,
     onIntent: (AudioPlayIntent) -> Unit,
 ) {
+    if (state.lyricLines.isEmpty()) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppText(
+                text = stringResource(
+                    when {
+                        state.isLoading -> R.string.data_loading
+                        state.status == Status.STOP -> R.string.audio_transcript_hint
+                        else -> R.string.audio_transcript_empty
+                    }
+                ),
+                textAlign = TextAlign.Center,
+                color = LegadoTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
     val listState = rememberLazyListState()
     val hasTimedLines = remember(state.lyricLines) {
         state.lyricLines.any { it.seekable }

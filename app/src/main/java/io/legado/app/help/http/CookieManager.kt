@@ -66,9 +66,7 @@ object CookieManager {
                 .header("Cookie", newCookie)
                 .build()
         }.onFailure {
-            CookieStore.removeCookie(url)
-            val msg = "设置cookie出错，已清除cookie $domain cookie:$newCookie\n$it"
-            AppLog.put(msg, it)
+            AppLog.put("设置 Cookie 失败，已跳过本次附加，域名 $domain")
         }
 
         return request
@@ -140,15 +138,7 @@ object CookieManager {
         }
     }
 
-    fun applyToWebView(url: String) {
-        val baseUrl = NetworkUtils.getBaseUrl(url) ?: return
-        val cookies = CookieStore.getCookie(url).splitNotBlank(";")
-        val cookieManager = CookieManager.getInstance()
-        cookieManager.removeSessionCookies(null)
-        cookies.forEach {
-            cookieManager.setCookie(baseUrl, it)
-        }
-    }
+    fun applyToWebView(url: String) = syncToWebView(url)
 
     /**
      * 将持久化在 [CookieStore] 中的登录 Cookie 同步注入到系统 WebView，不清除现有会话 Cookie，
@@ -161,12 +151,17 @@ object CookieManager {
         for (rawUrl in urls) {
             if (rawUrl.isBlank()) continue
             val baseUrl = NetworkUtils.getBaseUrl(rawUrl) ?: continue
+            // 登录与播放使用同一 WebView CookieManager。不要把合并后的跨子域快照
+            // 回灌为 host-only Cookie，否则旧会话会遮蔽站点新签发的 Domain Cookie。
+            if (NetworkUtils.getSubDomainOrNull(rawUrl) == "ximalaya.com") continue
             val cookieStr = CookieStore.getCookie(rawUrl)
             if (cookieStr.isBlank()) continue
+            val existing = CookieStore.cookieToMap(cookieManager.getCookie(rawUrl).orEmpty())
             val pairs = cookieStr.splitNotBlank(";")
             for (pair in pairs) {
                 val trimmed = pair.trim()
                 if (trimmed.isEmpty() || !trimmed.contains('=')) continue
+                if (trimmed.substringBefore('=').trim() in existing) continue
                 cookieManager.setCookie(baseUrl, "$trimmed; Path=/")
                 wroteAny = true
             }

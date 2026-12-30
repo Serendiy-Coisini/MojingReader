@@ -299,8 +299,10 @@ class AudioPlayService : BaseService(),
             preparingMedia = false
             exoPlayer.prepare()
         }.onError {
-            AppLog.put("播放出错\n${it.localizedMessage}", it)
-            toastOnUi("$url ${it.localizedMessage}")
+            if (!isCurrentPlaybackChapter()) return@onError
+            AudioPlay.durPlayUrl = ""
+            AudioPlay.upLoading(false)
+            AppLog.put("播放出错", it, true)
             stopSelf()
         }
     }
@@ -430,6 +432,7 @@ class AudioPlayService : BaseService(),
             Player.STATE_READY -> {
                 // 准备好
                 AudioPlay.upLoading(false)
+                if (AudioPlay.book?.durChapterIndex != AudioPlay.durChapterIndex) AudioPlay.saveRead()
                 applyGain(AudioPlay.book?.getAudioGain() ?: 0)
                 if (exoPlayer.playWhenReady) {
                     AudioPlay.status = Status.PLAY
@@ -495,6 +498,8 @@ class AudioPlayService : BaseService(),
      */
     override fun onPlayerError(error: PlaybackException) {
         super.onPlayerError(error)
+        if (!isCurrentPlaybackChapter()) return
+        AudioPlay.durPlayUrl = ""
         pause = true
         needResumeOnAudioFocusGain = false
         releasePlaybackLocks()

@@ -970,13 +970,16 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         if (!backupSettingsGateway.currentSettings.syncBookProgress) return
         val book = book ?: return
         Coroutine.async {
-            AppWebDav.getBookProgress(book)
+            AppWebDav.getBookProgressResult(book.name, book.author).getOrThrow()
         }.onError {
             AppLog.put("拉取阅读进度失败", it)
         }.onSuccess { progress ->
-            if (progress == null || progress.durChapterIndex < book.durChapterIndex ||
-                (progress.durChapterIndex == book.durChapterIndex
-                        && progress.durChapterPos < book.durChapterPos)
+            if (this@ReadBook.book !== book) return@onSuccess
+            if (progress != null && (progress.name != book.name || progress.author != book.author ||
+                    progress.durChapterIndex !in 0 until chapterSize || progress.durChapterPos < 0)
+            ) return@onSuccess
+            if (progress == null || progress.durChapterIndex < durChapterIndex ||
+                (progress.durChapterIndex == durChapterIndex && progress.durChapterPos < durChapterPos)
             ) {
                 // 服务器没有进度或者进度比服务器快，上传现有进度
                 Coroutine.async {
@@ -985,8 +988,8 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                         uploadSuccessAction?.invoke()
                     }
                 }
-            } else if (progress.durChapterIndex > book.durChapterIndex ||
-                progress.durChapterPos > book.durChapterPos
+            } else if (progress.durChapterIndex > durChapterIndex ||
+                progress.durChapterPos > durChapterPos
             ) {
                 // 进度比服务器慢，执行传入动作
                 newProgressAction?.invoke(progress)

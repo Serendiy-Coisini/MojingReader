@@ -8,6 +8,7 @@ import io.legado.app.data.entities.KeyboardAssist
 import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.data.entities.RssSource
 import io.legado.app.data.entities.TxtTocRule
+import io.legado.app.data.repository.HttpTtsRepository
 import io.legado.app.domain.gateway.ReadStyleGateway
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.domain.model.readaloud.VoiceCatalogEntry
@@ -83,16 +84,25 @@ object DefaultData {
             .onFailure { it.printOnDebug() }
     }
 
-    val httpTTS: List<HttpTTS> by lazy {
-        val json =
-            String(
-                appCtx.assets.open("defaultData/httpTTS.json")
-                    .readBytes()
-            )
-        HttpTTS.fromJsonArray(json).getOrElse {
-            emptyList()
+    private val retiredHttpTTS by lazy {
+        appCtx.assets.open("defaultData/retiredHttpTTS.json").bufferedReader().use {
+            HttpTTS.fromJsonArray(it.readText()).getOrThrow()
         }
     }
+
+    // 负 ID 也可能是用户导入的。只移除未编辑的历史预置，忽略每次安装时生成的时间戳。
+    internal fun isRetiredHttpTts(source: HttpTTS): Boolean =
+        source.id < 0 && retiredHttpTTS.any { preset ->
+            // 旧备份的 Gson 省略 null，重新读入时会用 HttpTTS 的构造默认值。
+            preset.id == source.id && preset.copy(
+                lastUpdateTime = source.lastUpdateTime,
+                concurrentRate = preset.concurrentRate ?: "0",
+                enabledCookieJar = preset.enabledCookieJar ?: false,
+            ) == source.copy(
+                concurrentRate = source.concurrentRate ?: "0",
+                enabledCookieJar = source.enabledCookieJar ?: false,
+            )
+        }
 
     val readConfigs: List<ReadBookConfig.Config> by lazy {
         val json = String(
@@ -168,11 +178,12 @@ object DefaultData {
     }
 
     fun importDefaultHttpTTS() {
-        appDb.httpTTSDao.deleteDefault()
-        appDb.httpTTSDao.insert(*httpTTS.toTypedArray())
-        runCatching {
+        val repository = GlobalContext.get().get<HttpTtsRepository>()
+        kotlinx.coroutines.runBlocking {
+            val retired = repository.getAll().filter(::isRetiredHttpTts)
+            if (retired.isNotEmpty()) repository.delete(*retired.toTypedArray())
             val syncVoices = GlobalContext.get().get<SyncReadAloudVoicesUseCase>()
-            val allHttp = appDb.httpTTSDao.all
+            val allHttp = repository.getAll()
             val entries = buildList {
                 add(
                     VoiceCatalogEntry(
@@ -192,13 +203,11 @@ object DefaultData {
                     )
                 }
             }
-            kotlinx.coroutines.runBlocking {
-                syncVoices(
-                    entries = entries,
-                    managedSources = setOf(ReadAloudVoice.MANAGED_BY_CONFIGURED_TTS),
-                    removeMissingEngineTypes = setOf(ReadAloudVoice.ENGINE_HTTP),
-                )
-            }
+            syncVoices(
+                entries = entries,
+                managedSources = setOf(ReadAloudVoice.MANAGED_BY_CONFIGURED_TTS),
+                removeMissingEngineTypes = setOf(ReadAloudVoice.ENGINE_HTTP),
+            )
         }
     }
 
@@ -229,22 +238,43 @@ object DefaultData {
         appDb.dictRuleDao.insert(*dictRules.toTypedArray())
     }
 
+    private const val XIMALAYA = "https://www.ximalaya.com"
+
+    // 备份可能在升级标记已提交之后才恢复旧内置源。只替换已知的未修改规则，保留分组和开关。
+    internal fun upgradeBundledAudioSource(old: BookSource): BookSource {
+        if (old.bookSourceUrl != XIMALAYA || old.ruleContent?.subContent != null) return old
+        val toc = old.ruleToc ?: return old
+        val content = old.ruleContent ?: return old
+        if (content.copy(content = null) != io.legado.app.data.entities.rule.ContentRule() ||
+            toc.copy(chapterList = null, chapterName = null, chapterUrl = null, nextTocUrl = null,
+                isVip = null) != io.legado.app.data.entities.rule.TocRule()
+        ) return old
+        val rules = listOf(old.header, old.loginUrl, toc.chapterList, toc.chapterName, toc.chapterUrl,
+            toc.nextTocUrl, toc.isVip, content.content).joinToString("\n") { it.orEmpty() }
+            .replace("\r\n", "\n")
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(rules.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        // 两代旧内置规则，分组调整导致 lastUpdateTime 改变时也可识别。
+        if (digest != "567cc650d55c426df7a6b9502b0c01cc2ae1b0759d99e36c08843e34b8a9241e" &&
+            digest != "2b26c570349a754186f2dee37b75eb1677ecd2016fb52736ced79daba11ba3ed"
+        ) return old
+        val fresh = bookSources.single { it.bookSourceUrl == XIMALAYA }
+        return old.copy(
+            header = fresh.header,
+            loginUrl = fresh.loginUrl,
+            ruleToc = fresh.ruleToc?.copy(),
+            ruleContent = fresh.ruleContent?.copy(),
+            bookSourceComment = fresh.bookSourceComment,
+            lastUpdateTime = fresh.lastUpdateTime,
+        )
+    }
+
     fun importDefaultBookSources() {
         val dao = appDb.bookSourceDao
-        if (LocalConfig.getInt("bookSourceVersion", 0) == 5) {
-            // 3.3 只更新原版喜马拉雅规则，保留用户分组、开关和其他书源。
-            val fresh = bookSources.single { it.bookSourceUrl == "https://www.ximalaya.com" }
-            val old = dao.getBookSource(fresh.bookSourceUrl) ?: return
-            if (old.lastUpdateTime == 1798541100000L) {
-                dao.update(old.copy(
-                    header = fresh.header,
-                    loginUrl = fresh.loginUrl,
-                    ruleToc = fresh.ruleToc,
-                    ruleContent = fresh.ruleContent,
-                    bookSourceComment = fresh.bookSourceComment,
-                    lastUpdateTime = fresh.lastUpdateTime,
-                ))
-            }
+        if (LocalConfig.getInt("bookSourceVersion", 0) >= 4) {
+            val old = dao.getBookSource(XIMALAYA) ?: return
+            val upgraded = upgradeBundledAudioSource(old)
+            if (upgraded !== old) dao.update(upgraded)
             return
         }
         val validSources = bookSources.filter { it.bookSourceUrl.isNotBlank() }

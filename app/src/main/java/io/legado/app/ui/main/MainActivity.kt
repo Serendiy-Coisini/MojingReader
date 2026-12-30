@@ -1321,6 +1321,11 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
             } catch (_: Exception) {
                 return@launch
             } ?: return@launch
+            // 启动检查返回时用户可能已经进入阅读页，不能在阅读途中弹出整包恢复。
+            if (activeReadBookRoute != null || isPlaybackOverlayVisible ||
+                navRouteTracker.currentRoute != MainRouteHome ||
+                !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+            ) return@launch
             if (lastBackupFile.lastModify - LocalConfig.lastBackup > DateUtils.MINUTE_IN_MILLIS) {
                 alert(R.string.restore, R.string.webdav_after_local_restore_confirm) {
                     cancelButton {

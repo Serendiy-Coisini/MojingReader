@@ -59,14 +59,8 @@ object CookieStore : CookieManagerInterface {
 
         val cookieMap = mergeCookiesToMap(cookie, sessionCookie)
 
-        var ck = mapToCookie(cookieMap) ?: ""
-        while (ck.length > 4096) {
-            val removeKey = cookieMap.keys.random()
-            CookieManager.removeCookie(url, removeKey)
-            cookieMap.remove(removeKey)
-            ck = mapToCookie(cookieMap) ?: ""
-        }
-        return ck
+        // 读取不能随机删除持久化会话。单个 Cookie 的长度限制不等于整个请求头的限制。
+        return mapToCookie(cookieMap).orEmpty()
     }
 
     fun getKey(url: String, key: String): String {

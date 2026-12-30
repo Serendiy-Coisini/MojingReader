@@ -26,6 +26,7 @@ import io.legado.app.utils.HtmlFormatter
 import io.legado.app.utils.NetworkUtils
 import io.legado.app.utils.mapAsync
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.flow
 import org.apache.commons.text.StringEscapeUtils
@@ -149,23 +150,24 @@ object BookContent {
             }
         }
         contentRule.subContent?.takeIf { it.isNotBlank() }?.let { rule ->
-            val rawSubContent = analyzeRule.getString(rule, unescape = false).trim()
-            val subContent = if (rawSubContent.startsWith("http", ignoreCase = true)) {
-                AnalyzeUrl(
-                    mUrl = rawSubContent,
+            suspend fun fetchSubContent(): String {
+                val raw = analyzeRule.getString(rule, unescape = false).trim()
+                if (!raw.startsWith("https://", true) && !raw.startsWith("http://", true)) return raw
+                val response = AnalyzeUrl(
+                    mUrl = raw,
                     source = bookSource,
                     ruleData = book,
                     coroutineContext = coroutineContext,
-                ).getStrResponseAwait().body.orEmpty()
-            } else {
-                rawSubContent
+                ).getStrResponseAwait()
+                return response.body.orEmpty()
             }
-            if (subContent.isNotBlank()) {
-                if (book.isOnLineTxt) {
-                    appendContent(subContent)
-                } else if (book.isAudio) {
-                    bookChapter.putVariable("lyric", subContent)
+            if (book.isAudio) {
+                optionalAudioTranscript {
+                    fetchSubContent().also { if (it.isNotBlank()) bookChapter.putVariable("lyric", it) }
                 }
+            } else {
+                val subContent = fetchSubContent()
+                if (book.isOnLineTxt && subContent.isNotBlank()) appendContent(subContent)
             }
         }
         var contentStr = contentBuilder.toString()
@@ -259,4 +261,13 @@ object BookContent {
         }
         return Pair(content, nextUrlList)
     }
+}
+
+/** 文稿是可选资源。超时或损坏不影响已解析的音频，外部取消仍须传递。 */
+internal suspend fun optionalAudioTranscript(fetch: suspend () -> String): String? = try {
+    withTimeoutOrNull(8_000L) { fetch().takeIf { it.isNotBlank() } }
+} catch (error: Exception) {
+    currentCoroutineContext().ensureActive()
+    if (error is kotlinx.coroutines.CancellationException) throw error
+    null
 }

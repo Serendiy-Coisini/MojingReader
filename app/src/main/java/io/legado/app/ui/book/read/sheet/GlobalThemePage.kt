@@ -114,8 +114,7 @@ fun GlobalThemePage(
                 systemTypefaceNames.firstOrNull().orEmpty()
             }
         } else {
-            raw.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
-                .ifBlank { raw }
+            fontDisplayLabel(raw)
         }
     }
 
@@ -710,4 +709,14 @@ fun StyleCard(
             }
         }
     }
+}
+
+/** 路径可能是 SAF 文档 URI（目录分隔符也被转义），只解码显示值，保留文件名里的 +。 */
+internal fun fontDisplayLabel(path: String): String {
+    val raw = path.substringBefore('?').substringBefore('#').substringAfterLast('/')
+    val decoded = runCatching {
+        java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8")
+    }.getOrDefault(raw)
+    val file = decoded.substringAfterLast('/').substringAfterLast('\\')
+    return file.substringBeforeLast('.').ifBlank { file }
 }

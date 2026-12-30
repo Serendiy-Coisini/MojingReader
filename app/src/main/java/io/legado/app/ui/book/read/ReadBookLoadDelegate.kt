@@ -363,12 +363,16 @@ class ReadBookLoadDelegate(
             AppLog.put("拉取阅读进度失败《${book.name}》\n${it.localizedMessage}", it)
         }.onSuccess { progress ->
             progress ?: return@onSuccess
-            if (progress.durChapterIndex < book.durChapterIndex ||
-                (progress.durChapterIndex == book.durChapterIndex
-                        && progress.durChapterPos < book.durChapterPos)
+            if (ReadBook.book !== book || progress.name != book.name || progress.author != book.author) {
+                return@onSuccess
+            }
+            val index = ReadBook.durChapterIndex
+            val position = ReadBook.durChapterPos
+            if (progress.durChapterIndex < index ||
+                (progress.durChapterIndex == index && progress.durChapterPos < position)
             ) {
                 alertSync?.invoke(progress)
-            } else if (progress.durChapterIndex < book.simulatedTotalChapterNum()) {
+            } else if (progress.canAdvance(book, index, position, book.simulatedTotalChapterNum())) {
                 ReadBook.setProgress(progress)
                 AppLog.put("自动同步阅读进度成功《${book.name}》 ${progress.durChapterTitle}")
             }

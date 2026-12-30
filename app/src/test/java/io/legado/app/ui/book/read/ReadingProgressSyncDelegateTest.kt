@@ -304,6 +304,17 @@ class ReadingProgressSyncDelegateTest {
         assertTrue(host.toasts.isEmpty())
     }
 
+    @Test
+    fun repeatedAutomaticSyncOnlyPromptsForChangedPositions() = runTest {
+        val delegate = createDelegate(this, StandardTestDispatcher(testScheduler),
+            FakeReadingProgressGateway(), RecordingHost())
+        val progress = BookProgress("甲", "乙", 8, 70, 100, "第九章")
+        assertTrue(delegate.claimAutoPrompt(progress))
+        assertTrue(!delegate.claimAutoPrompt(progress.copy(durChapterTime = 200)))
+        assertTrue(delegate.claimAutoPrompt(progress.copy(durChapterIndex = 9)))
+        assertTrue(delegate.claimAutoPrompt(progress.copy(name = "丙", durChapterIndex = 9)))
+    }
+
     private fun createDelegate(
         scope: kotlinx.coroutines.CoroutineScope,
         dispatcher: kotlinx.coroutines.CoroutineDispatcher,

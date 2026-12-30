@@ -380,13 +380,12 @@ private val htmlAnyTagPattern = Regex("<[^>]+>")
 
 internal fun parseAudioLyrics(lyric: String?): ImmutableList<AudioLyricLine> {
     if (lyric.isNullOrBlank()) return persistentListOf()
-    val trimmed = lyric.trim()
+    val trimmed = lyric.trim().removePrefix("\uFEFF").trim()
 
     // 1. JSON 结构化逐句文稿（如喜马拉雅 AI 文稿 [{"start":464,"end":17568,"text":"..."}]）
-    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-        val jsonLines = parseJsonTranscript(trimmed)
-        if (jsonLines.isNotEmpty()) return jsonLines
-    }
+    if (trimmed.startsWith("{") || trimmed.startsWith("[") &&
+        trimmed.drop(1).trimStart().let { it.startsWith("{") || it.startsWith("]") }
+    ) return parseJsonTranscript(trimmed)
 
     // 2. 标准 LRC 时间轴歌词/文稿（[mm:ss.xx] 文本）
     val lrcLines = trimmed.lineSequence().flatMap { line ->
@@ -420,23 +419,24 @@ internal fun parseAudioLyrics(lyric: String?): ImmutableList<AudioLyricLine> {
 }
 
 private fun parseJsonTranscript(json: String): ImmutableList<AudioLyricLine> = runCatching {
-    val array = com.google.gson.JsonParser.parseString(json)
-    if (!array.isJsonArray) return persistentListOf()
-    val items = array.asJsonArray.mapNotNull { elem ->
+    var data = com.google.gson.JsonParser.parseString(json)
+    // 兼容直接数组及 data / sentences 包装，接口异常对象不能按普通文本显示。
+    repeat(3) {
+        if (data.isJsonObject) {
+            val obj = data.asJsonObject
+            data = obj.get("sentences") ?: obj.get("lines") ?: obj.get("data")
+                ?: return persistentListOf()
+        }
+    }
+    if (!data.isJsonArray) return persistentListOf()
+    val items = data.asJsonArray.mapNotNull { elem ->
         if (!elem.isJsonObject) return@mapNotNull null
         val obj = elem.asJsonObject
-        val text = (obj.get("text")?.takeIf { !it.isJsonNull }?.asString
-            ?: obj.get("sentence")?.takeIf { !it.isJsonNull }?.asString
-            ?: obj.get("content")?.takeIf { !it.isJsonNull }?.asString)
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?: return@mapNotNull null
-        val startMs = (obj.get("start")?.takeIf { !it.isJsonNull }?.asLong
-            ?: obj.get("startTime")?.takeIf { !it.isJsonNull }?.asLong
-            ?: obj.get("timestampMs")?.takeIf { !it.isJsonNull }?.asLong)
-            ?.coerceIn(0L, Int.MAX_VALUE.toLong())
-            ?.toInt()
-            ?: -1
+        fun value(key: String) = obj.get(key)?.takeIf { it.isJsonPrimitive }?.asString?.trim()
+        val text = (value("text") ?: value("sentence") ?: value("content"))
+            ?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val startMs = (value("start") ?: value("startTime") ?: value("timestampMs"))
+            ?.toIntOrNull()?.takeIf { it >= 0 } ?: -1
         AudioLyricLine(timestampMs = startMs, text = text, seekable = startMs >= 0)
     }
     val hasTimed = items.any { it.seekable }

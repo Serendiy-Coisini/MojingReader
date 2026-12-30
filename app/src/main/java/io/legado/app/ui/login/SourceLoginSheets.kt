@@ -3,9 +3,7 @@ package io.legado.app.ui.login
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.Uri
-import android.net.http.SslError
 import android.webkit.RenderProcessGoneDetail
-import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -267,7 +265,7 @@ private fun LoginRowUi.toExploreKind() = ExploreKind(
     viewName = title,
 )
 
-@SuppressLint("SetJavaScriptEnabled", "WebViewClientOnReceivedSslError")
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun SourceLoginWebSheet(
     state: SourceLoginUiState,
@@ -306,7 +304,7 @@ private fun SourceLoginWebSheet(
 }
 
 // MissingOnRenderProcessGone：该规则按 Java PSI 查构造调用，看不到 Kotlin 匿名对象里的 override。
-@SuppressLint("SetJavaScriptEnabled", "WebViewClientOnReceivedSslError", "MissingOnRenderProcessGone")
+@SuppressLint("SetJavaScriptEnabled", "MissingOnRenderProcessGone")
 @Composable
 private fun SourceLoginWebView(
     state: SourceLoginUiState,
@@ -374,12 +372,6 @@ private fun SourceLoginWebView(
                             if (uri.scheme == "http" || uri.scheme == "https") return false
                             currentOpenExternalUrl(uri.toString())
                             return true
-                        }
-
-                        override fun onReceivedSslError(
-                            view: WebView?, handler: SslErrorHandler?, error: SslError?
-                        ) {
-                            handler?.proceed()
                         }
                     }
                     webChromeClient = object : WebChromeClient() {

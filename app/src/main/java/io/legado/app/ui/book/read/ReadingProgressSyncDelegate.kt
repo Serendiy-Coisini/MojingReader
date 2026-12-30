@@ -74,6 +74,17 @@ class ReadingProgressSyncDelegate(
     }
 
     private var pullJob: Job? = null
+    private var lastPromptedProgress: BookProgress? = null
+
+    /** 同一次阅读中，同一云端位置只询问一次。后台重新上传引起的时间戳变化不算新进度。 */
+    internal fun claimAutoPrompt(progress: BookProgress): Boolean {
+        val last = lastPromptedProgress
+        if (last != null && last.name == progress.name && last.author == progress.author &&
+            last.durChapterIndex == progress.durChapterIndex && last.durChapterPos == progress.durChapterPos
+        ) return false
+        lastPromptedProgress = progress
+        return true
+    }
 
     /** 订阅云端可用性变更（StateFlow 会立刻回放当前值，晚订阅也不会漏掉初始态）。 */
     fun start() {

@@ -467,7 +467,13 @@ class ReadAloudPlayerCoordinator(
         val engineDisplayNames = voicesList
             .filter { it.speakerId.isBlank() && it.displayName.isNotBlank() }
             .associate { voice -> (voice.engineType to voice.engineId) to voice.displayName }
-        return voicesList.filter { it.enabled && it.available && !it.excluded }.map { voice ->
+        val available = voicesList.filter { it.enabled && it.available && !it.excluded }
+        val narratorId = narratorBinding?.voiceId?.takeIf { id -> available.any { it.id == id } }
+        val engine = currentEngine?.takeUnless { value ->
+            value.toLongOrNull() != null &&
+                available.none { it.engineType == ReadAloudVoice.ENGINE_HTTP && it.engineId == value }
+        }
+        return available.map { voice ->
             ReadAloudVoiceItemUi(
                 id = voice.id,
                 name = voice.displayName.ifBlank { voice.speakerId },
@@ -477,8 +483,8 @@ class ReadAloudPlayerCoordinator(
                     ?: engineTypeLabel(voice.engineType),
                 isSelected = isReadAloudVoiceSelected(
                     voice = voice,
-                    narratorVoiceId = narratorBinding?.voiceId,
-                    currentEngine = currentEngine,
+                    narratorVoiceId = narratorId,
+                    currentEngine = engine,
                 ),
                 isEngineDefault = voice.speakerId.isBlank(),
             )

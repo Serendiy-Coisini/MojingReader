@@ -156,6 +156,8 @@ class SourceLoginViewModel(
                         )
                     }
                 }
+                // 先读取移动站的真实会话。登录跳转可能未触发顶层页面导航。
+                if (loaded.getKey() == XIMALAYA_SOURCE) saveCookie(XIMALAYA_MOBILE)
                 val loginUrl = loaded.loginUrl?.let { rawLoginUrl ->
                     val evaluatedUrl = when {
                         rawLoginUrl.startsWith("@js:") ->
@@ -313,6 +315,13 @@ class SourceLoginViewModel(
             (lastVisitedWebUrl ?: _uiState.value.webUrl)?.let(::saveCookie)
             _uiState.value.webUrl?.takeIf { it != lastVisitedWebUrl }?.let(::saveCookie)
             val key = source?.getKey()
+            if (key == XIMALAYA_SOURCE && !hasXimalayaSession(
+                    CookieManager.getInstance().getCookie(XIMALAYA_MOBILE)
+                )
+            ) {
+                _effects.tryEmit(SourceLoginEffect.ShowMessage(application.getString(R.string.audio_login_pending)))
+                return
+            }
             if (!key.isNullOrBlank() && CookieStore.getCookie(key).isNotBlank()) {
                 _effects.tryEmit(SourceLoginEffect.ShowMessage(application.getString(R.string.success)))
                 _effects.tryEmit(SourceLoginEffect.Finish)
@@ -368,6 +377,12 @@ class SourceLoginViewModel(
             val cookieManager = runCatching { CookieManager.getInstance() }.getOrNull() ?: return
             runCatching { cookieManager.flush() }
             val key = currentSource.getKey()
+            if (key == XIMALAYA_SOURCE) {
+                // 只取播放站点可见的 Cookie。passport 的访客会话不能覆盖移动站登录态。
+                val mobile = cookieManager.getCookie(XIMALAYA_MOBILE).orEmpty()
+                if (CookieStore.getCookie(key) != mobile) CookieStore.setCookie(key, mobile)
+                return
+            }
             // 登录跳转可能经过第三方站点，禁止把其他站点的会话存入书源。
             val domain = io.legado.app.utils.NetworkUtils.getSubDomainOrNull(key) ?: return
             val candidateUrls = buildList {
@@ -383,6 +398,16 @@ class SourceLoginViewModel(
         }
     }
 }
+
+private const val XIMALAYA_SOURCE = "https://www.ximalaya.com"
+private const val XIMALAYA_MOBILE = "https://m.ximalaya.com/"
+
+internal fun hasXimalayaSession(cookies: String?): Boolean =
+    cookies.orEmpty().split(';').any { pair ->
+        val name = pair.substringBefore('=').trim()
+        val value = pair.substringAfter('=', "").trim()
+        name.endsWith("_token") && value.isNotBlank() && value != "null"
+    }
 
 private fun RowUi.toUi(title: String): LoginRowUi {
     val layoutUi = LoginRowLayoutUi(

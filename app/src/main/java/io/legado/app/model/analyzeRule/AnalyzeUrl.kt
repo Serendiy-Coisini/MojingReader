@@ -727,6 +727,14 @@ class AnalyzeUrl(
      * urlOption临时cookie > 数据库cookie
      */
     private fun setCookie() {
+        // 喜马拉雅的免费音频与文稿可托管在第三方 CDN，不能随书源请求头转发登录 Cookie。
+        if (domain == "ximalaya.com" &&
+            (!url.startsWith("https://", true) || NetworkUtils.getSubDomainOrNull(url) != domain)
+        ) {
+            headerMap.keys.removeAll { it.equals("Cookie", ignoreCase = true) }
+            headerMap.remove(CookieManager.cookieJarHeader)
+            return
+        }
         val cookie = kotlin.run {
             /* 每次调用getXX cookieJar已经保存过了
             if (enabledCookieJar) {

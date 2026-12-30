@@ -3428,6 +3428,9 @@
     <string name="system_preset_font_hint">系統內置</string>
     <string name="compose_type_summary">縮進 · 行距 · 段距</string>
     <string name="padding_summary">正文與頁眉頁腳邊距</string>
+    <string name="audio_login_pending">尚未偵測到流動版網站登入狀態，請完成登入後再確認。</string>
+    <string name="audio_transcript_hint">播放章節後，如書源提供文稿，將在此顯示。</string>
+    <string name="audio_transcript_empty">本章暫無可用文稿。</string>
     <string name="audio_play_transcript">文稿</string>
     <string name="audio_play_cover">封面</string>
 </resources>

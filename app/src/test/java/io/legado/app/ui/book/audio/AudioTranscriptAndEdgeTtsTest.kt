@@ -101,9 +101,7 @@ class AudioTranscriptAndEdgeTtsTest {
         }
 
         val httpTts = JsonParser.parseString(File(assetsDir, "defaultData/httpTTS.json").readText()).asJsonArray
-        assertTrue(httpTts.size() >= 6)
-        assertTrue(httpTts.any { it.asJsonObject.get("url").asString.startsWith("edge://") })
-        assertFalse(httpTts.any { it.asJsonObject.get("url").asString.contains("translate.googleapis.com") })
+        assertEquals("不再预置不可用的在线音色", 0, httpTts.size())
 
         val bookSources = JsonParser.parseString(File(assetsDir, "defaultData/bookSources.json").readText()).asJsonArray
         val ximalaya = bookSources.first().asJsonObject

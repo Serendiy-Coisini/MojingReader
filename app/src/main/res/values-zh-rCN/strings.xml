@@ -4328,6 +4328,9 @@
     <string name="system_preset_font_hint">系统内置</string>
     <string name="compose_type_summary">缩进 · 行距 · 段距</string>
     <string name="padding_summary">正文与页眉页脚边距</string>
+    <string name="audio_login_pending">尚未检测到移动站登录状态，请完成登录后再确认。</string>
+    <string name="audio_transcript_hint">播放章节后，如书源提供文稿，将在这里显示。</string>
+    <string name="audio_transcript_empty">本章暂无可用文稿。</string>
     <string name="audio_play_transcript">文稿</string>
     <string name="audio_play_cover">封面</string>
 </resources>

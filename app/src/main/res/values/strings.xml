@@ -4335,6 +4335,9 @@
     <string name="system_preset_font_hint">System built-in</string>
     <string name="compose_type_summary">Indent · Line &amp; paragraph spacing</string>
     <string name="padding_summary">Header · Body · Footer margins</string>
+    <string name="audio_login_pending">Please finish signing in on the mobile site first.</string>
+    <string name="audio_transcript_hint">Play a chapter to load its transcript, if available.</string>
+    <string name="audio_transcript_empty">No transcript available for this chapter.</string>
     <string name="audio_play_transcript">Transcript</string>
     <string name="audio_play_cover">Player</string>
 </resources>
