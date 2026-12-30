@@ -1,19 +1,12 @@
-name: Build APK for User
-
+name: Mojing Reader APK
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
-      product:
-        description: '产品变体：appCore 基础版，appComic 漫画增强版'
+      publish:
+        description: '发布两个正式安装包至 GitHub Releases'
+        type: boolean
         required: true
-        type: choice
-        options:
-          - appCore
-          - appComic
-        default: appCore
+        default: false
 
 permissions:
   contents: read
@@ -23,6 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  ROTATED_SHA256: 778a8c4d5923e185a76dc889005471f65b280c709cef99a04ee586f82ffdb567
   RELEASE_SHA256: 4b6593917f82f6d631f00abe8cc0a58a7a4cc8663dbf226f9b9deee09b202fb3
 
 jobs:
@@ -32,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: ${{ fromJSON(github.event_name == 'push' && '["appCore","appComic"]' || format('["{0}"]', inputs.product)) }}
+        product: [appCore, appComic]
     env:
       PRODUCT: ${{ matrix.product }}
       PRODUCT_TAG: "${{ matrix.product == 'appComic' && 'comic' || 'core' }}"
@@ -105,14 +99,15 @@ jobs:
       - name: Compute release version
         id: ver
         run: |
-          subject=$(git log -1 --format=%s)
-          if [[ "$subject" =~ ^release:\ ([0-9]+\.[0-9]+(\.[0-9]+)?)($|[[:space:]]) ]]; then
-            VERSION="${BASH_REMATCH[1]}"
-          else
-            VERSION="3.$((GITHUB_RUN_NUMBER - 2))"
-          fi
+          set -euo pipefail
+          major=$(sed -n 's/^VERSION_MAJOR=//p' app/version.properties)
+          minor=$(sed -n 's/^VERSION_MINOR=//p' app/version.properties)
+          patch=$(sed -n 's/^VERSION_PATCH=//p' app/version.properties)
+          [[ "$major.$minor.$patch" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          VERSION="$major.$minor"
+          if [[ "$patch" != 0 ]]; then VERSION="$VERSION.$patch"; fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "apk_prefix=legado-$VERSION" >> "$GITHUB_OUTPUT"
+          echo "apk_prefix=MojingReader-$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Build Signed Release APK
         run: |
@@ -178,13 +173,21 @@ jobs:
 
       - name: Sign and verify release certificate
         env:
+          MOJING_KEYSTORE_BASE64: ${{ secrets.MOJING_KEYSTORE_BASE64 }}
+          MOJING_STORE_PASSWORD: ${{ secrets.MOJING_STORE_PASSWORD }}
+          MOJING_LINEAGE_BASE64: ${{ secrets.MOJING_LINEAGE_BASE64 }}
           KEYSTORE_BASE64: ${{ secrets.LOONG_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.LOONG_STORE_PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
           key=$(mktemp)
-          trap 'rm -f "$key"' EXIT
+          newkey=$(mktemp)
+          lineage=$(mktemp)
+          trap 'rm -f "$key" "$newkey" "$lineage"' EXIT
+          printf '%s' "${MOJING_KEYSTORE_BASE64:?}" | base64 --decode > "$newkey"
+          printf '%s' "${MOJING_LINEAGE_BASE64:?}" | base64 --decode > "$lineage"
+          unset MOJING_KEYSTORE_BASE64 MOJING_LINEAGE_BASE64
           printf '%s' "${KEYSTORE_BASE64:?Missing signing key}" | base64 --decode > "$key"
           unset KEYSTORE_BASE64
           OUT_DIR="$GITHUB_WORKSPACE/release-apks"
@@ -196,13 +199,13 @@ jobs:
             --ks-pass env:STORE_PASSWORD \
             --key-pass env:STORE_PASSWORD \
             --ks-key-alias androiddebugkey \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --v3-signing-enabled true \
+            --next-signer --ks "$newkey" --ks-key-alias mojing \
+            --ks-pass env:MOJING_STORE_PASSWORD \
+            --lineage "$lineage" --rotation-min-sdk-version 33 \
             "$FINAL_ARM64"
           "$APKSIGNER" verify --verbose --print-certs "$FINAL_ARM64" | tee "$RUNNER_TEMP/certs.txt"
           digest=$(sed -n 's/^.* certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt" | sort -u)
-          test "$digest" = "$RELEASE_SHA256"
+          test "$digest" = "$(printf '%s\n' "$RELEASE_SHA256" "$ROTATED_SHA256" | sort -u)"
           rm -f "$OUT_DIR"/*.idsig
 
           SIZE_BYTES=$(stat -c%s "$FINAL_ARM64")
@@ -228,7 +231,7 @@ jobs:
 
   publish:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: inputs.publish && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -247,18 +250,18 @@ jobs:
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           mkdir dist
           for product in core comic; do
-            cp artifacts/legado-*-"$product"-arm64-v8a/*.apk dist/
+            cp artifacts/MojingReader-*-"$product"-arm64-v8a/*.apk dist/
             cp "artifacts/mapping-$product/mapping.txt" "dist/mapping-$product.txt"
             apk=$(echo dist/*-"$product"-arm64-v8a.apk)
             digest=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^.* certificate SHA-256 digest: //p' | sort -u)
-            test "$digest" = "$RELEASE_SHA256"
+            test "$digest" = "$(printf '%s\n' "$RELEASE_SHA256" "$ROTATED_SHA256" | sort -u)"
             info=$("$tools/aapt" dump badging "$apk" | sed -n '1p')
             echo "$info"
             [[ "$info" == *"name='io.legato.kazusa'"* ]]
-            [[ "$info" == *"versionCode='$((10000 + GITHUB_RUN_NUMBER))'"* ]]
+            [[ "$info" == *"versionCode='$((10011 + GITHUB_RUN_NUMBER))'"* ]]
             version=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<< "$info")
             [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
-            test "$apk" = "dist/legado-$version-$product-arm64-v8a.apk"
+            test "$apk" = "dist/MojingReader-$version-$product-arm64-v8a.apk"
             test "${expected:-$version}" = "$version"
             expected=$version
           done

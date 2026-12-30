@@ -269,7 +269,7 @@ abstract class BaseReadAloudService : BaseService(),
     private var playAfterPreparation: Boolean? = null
     private var preparedBookGeneration = bookSession.state.value.generation
     private var cover: Bitmap =
-        BitmapFactory.decodeResource(appCtx.resources, R.drawable.ic_launcher)
+        BitmapFactory.decodeResource(appCtx.resources, R.drawable.mojing_logo)
     var pageChanged = false
     private var toLast = false
     var paragraphStartPos = 0

@@ -140,7 +140,7 @@ class AudioPlayService : BaseService(),
     private var playSpeed: Float = 1f
     private var loudnessEnhancer: LoudnessEnhancer? = null
     private val defaultCover: Bitmap =
-        BitmapFactory.decodeResource(appCtx.resources, R.drawable.ic_launcher)!!
+        BitmapFactory.decodeResource(appCtx.resources, R.drawable.mojing_logo)!!
     private var cover = defaultCover
 
     private var capsuleOverlayWindow: ReadAloudOverlayWindow? = null

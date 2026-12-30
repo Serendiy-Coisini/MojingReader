@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--App-->
-    <string name="app_name">Legado</string>
-    <string name="app_name_a">Legado·A</string>
+    <string name="app_name">墨境</string>
+    <string name="app_name_a">墨境·A</string>
     <string name="receiving_shared_label">Legado·search</string>
     <string name="tip_perm_request_storage">Legado needs storage access to find and read books. Please go "App Settings" to allow "Storage Permission".</string>
 
@@ -388,11 +388,9 @@
     <string name="offline_cache_t">Offline cache</string>
     <string name="offline_cache_s">Cache the selected chapter(s) to Storage</string>
     <string name="change_origin">Change Origin</string>
-    <string name="about_description">
-        \u3000\u3000 This is an open source reading software newly developed by Kotlin, welcome to join us.
-    </string>
+    <string name="about_description">Mojing Reader · Books, audiobooks and comics</string>
     <string name="app_share_description">
-        Legado (YueDu 3.0) download link：\n https://github.com/gedoor/legado/releases
+        墨境 download link：\n https://github.com/Serendiy-Coisini/MojingReader/releases
     </string>
     <string name="version_name">Version %s</string>
     <string name="pt_background_verification">Background-verification</string>
@@ -4340,4 +4338,5 @@
     <string name="audio_transcript_empty">No transcript available for this chapter.</string>
     <string name="audio_play_transcript">Transcript</string>
     <string name="audio_play_cover">Player</string>
+    <string name="mojing_feedback">Report an issue</string>
 </resources>

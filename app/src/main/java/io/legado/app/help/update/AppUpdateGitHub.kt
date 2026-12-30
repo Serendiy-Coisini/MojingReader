@@ -24,7 +24,7 @@ object AppUpdateGitHub : AppUpdate.AppUpdateInterface {
 
     private val otherSettingsGateway get() = org.koin.core.context.GlobalContext.get().get<io.legado.app.domain.gateway.OtherSettingsGateway>()
 
-    private const val repoPath = "HapeLee/legado-with-MD3"
+    private const val repoPath = "Serendiy-Coisini/MojingReader"
     private const val githubApiBaseUrl = "https://api.github.com/repos/$repoPath/releases"
     private const val manifestTimeoutMillis = 2500L
     private const val checkTimeoutMillis = 15000L
@@ -310,11 +310,11 @@ object AppUpdateGitHub : AppUpdate.AppUpdateInterface {
 
         companion object {
             fun parse(version: String): SemVer {
-                val regex = Regex("""(\d+)\.(\d+)\.(\d+)(?:[-_]([\w.]+))?""")
+                val regex = Regex("""(\d+)\.(\d+)(?:\.(\d+))?(?:[-_]([\w.]+))?""")
                 val match = regex.find(version)
                     ?: throw IllegalArgumentException("Invalid version: $version")
                 val (maj, min, pat, pre) = match.destructured
-                return SemVer(maj.toInt(), min.toInt(), pat.toInt(), pre.ifBlank { null })
+                return SemVer(maj.toInt(), min.toInt(), pat.ifEmpty { "0" }.toInt(), pre.ifBlank { null })
             }
         }
     }

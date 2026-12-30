@@ -278,7 +278,7 @@ private fun AboutContent(
                     .background(Color.White),
             ) {
                 Image(
-                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                    painter = painterResource(R.drawable.mojing_logo),
                     contentDescription = null,
                     modifier = Modifier.scale(1.1f)
                 )
@@ -398,7 +398,7 @@ private fun AboutContent(
                             endActions = {
                                 ValueText("GitHub")
                             },
-                            onClick = { onIntent(AboutIntent.OpenUrl("https://github.com/HapeLee/legado-with-MD3")) },
+                            onClick = { onIntent(AboutIntent.OpenUrl("https://github.com/Serendiy-Coisini/MojingReader/graphs/contributors")) },
                         )
                     }
 
