@@ -242,18 +242,25 @@ object DefaultData {
 
     // 备份可能在升级标记已提交之后才恢复旧内置源。只替换已知的未修改规则，保留分组和开关。
     internal fun upgradeBundledAudioSource(old: BookSource): BookSource {
-        if (old.bookSourceUrl != XIMALAYA || old.ruleContent?.subContent != null) return old
-        val toc = old.ruleToc ?: return old
+        if (old.bookSourceUrl != XIMALAYA) return old
         val content = old.ruleContent ?: return old
+        // 3.4 仅需升级原版播放脚本。保留用户的文稿、登录、目录和其他设置。
+        if (ruleDigest(content.content.orEmpty()) ==
+            "95f971b6f33d64b85ea0f9d5dfa2ea1a7ef02d3ade62f3d392848ca7a8c348f3"
+        ) {
+            val fresh = bookSources.single { it.bookSourceUrl == XIMALAYA }
+            val script = fresh.ruleContent?.content ?: return old
+            return old.copy(ruleContent = content.copy(content = script))
+        }
+        if (content.subContent != null) return old
+        val toc = old.ruleToc ?: return old
         if (content.copy(content = null) != io.legado.app.data.entities.rule.ContentRule() ||
             toc.copy(chapterList = null, chapterName = null, chapterUrl = null, nextTocUrl = null,
                 isVip = null) != io.legado.app.data.entities.rule.TocRule()
         ) return old
         val rules = listOf(old.header, old.loginUrl, toc.chapterList, toc.chapterName, toc.chapterUrl,
             toc.nextTocUrl, toc.isVip, content.content).joinToString("\n") { it.orEmpty() }
-            .replace("\r\n", "\n")
-        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(rules.toByteArray())
-            .joinToString("") { "%02x".format(it) }
+        val digest = ruleDigest(rules)
         // 两代旧内置规则，分组调整导致 lastUpdateTime 改变时也可识别。
         if (digest != "567cc650d55c426df7a6b9502b0c01cc2ae1b0759d99e36c08843e34b8a9241e" &&
             digest != "2b26c570349a754186f2dee37b75eb1677ecd2016fb52736ced79daba11ba3ed"
@@ -268,6 +275,10 @@ object DefaultData {
             lastUpdateTime = fresh.lastUpdateTime,
         )
     }
+
+    private fun ruleDigest(text: String) = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(text.replace("\r\n", "\n").toByteArray())
+        .joinToString("") { "%02x".format(it) }
 
     fun importDefaultBookSources() {
         val dao = appDb.bookSourceDao

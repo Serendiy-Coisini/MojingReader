@@ -44,6 +44,33 @@ class DefaultAssetPathsTest {
     }
 
     @Test
+    fun upgrade34ReplacesOnlyTheOriginalPlayerScript() {
+        val source = DefaultData.bookSources.single { it.bookSourceUrl == "https://www.ximalaya.com" }
+        val rule = requireNotNull(source.ruleContent)
+        val current = requireNotNull(rule.content)
+        assertTrue("java.lang.reflect" !in current)
+        val original = current.substringBefore("  var utf8 =") + """
+            |  var jBytes = java.lang.reflect.Array.newInstance(java.lang.Byte.TYPE, dataLen);
+            |  for (var m = 0; m < dataLen; m++) {
+            |    jBytes[m] = java.lang.Byte.valueOf(buf[m] > 127 ? (buf[m] - 256) : buf[m]);
+            |  }
+            |  var realUrl = String(new java.lang.String(jBytes, 'UTF-8'))""".trimMargin() +
+            current.substringAfter("var realUrl = decodeURIComponent(utf8)")
+        val old = source.copy(
+            enabled = false, loginUrl = "https://example.org/login",
+            ruleContent = rule.copy(content = original, subContent = "custom")
+        )
+        val upgraded = DefaultData.upgradeBundledAudioSource(old)
+        assertEquals(current, upgraded.ruleContent?.content)
+        assertEquals("custom", upgraded.ruleContent?.subContent)
+        assertEquals(old.loginUrl, upgraded.loginUrl)
+        assertTrue(!upgraded.enabled)
+        assertTrue(DefaultData.upgradeBundledAudioSource(upgraded) === upgraded)
+        val edited = old.copy(ruleContent = rule.copy(content = original + "// custom"))
+        assertTrue(DefaultData.upgradeBundledAudioSource(edited) === edited)
+    }
+
+    @Test
     fun legacyAudioUpgradePreservesUserEditsAndIsIdempotent() {
         val json = """{"bookSourceUrl": "https://www.ximalaya.com", "lastUpdateTime": 1798521952618, "ruleToc": {"chapterList": "$.tracks.list", "chapterName": "title", "chapterUrl": "playPathAacv224||playPathAacv164||playUrl64||playUrl32", "nextTocUrl": "@js:\nvar prefix = String(baseUrl).split(\"1/200\")[0];\nvar list = [];\nvar maxP = Math.min(30, JSON.parse(String(result)).tracks.maxPageId || 1);\nfor (var i = 2; i <= maxP; ++i) {\n  list.push(String(prefix + i + \"/200\"));\n}\nlist"}, "ruleContent": {"content": "@js:baseUrl"}}"""
         val old = GSON.fromJsonObject<BookSource>(json).getOrThrow()

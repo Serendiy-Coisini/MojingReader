@@ -27,7 +27,7 @@ by appCtx.getSharedPreferences("local", Context.MODE_PRIVATE) {
     private const val TXT_TOC_RULE_VERSION = 5
     private const val RSS_SOURCE_VERSION = 7
     private const val DICT_RULE_VERSION = 3
-    private const val BOOK_SOURCE_VERSION = 7
+    private const val BOOK_SOURCE_VERSION = 8
     private const val REPLACE_RULE_VERSION = 1
     private const val READ_CONFIG_VERSION = 2
 
