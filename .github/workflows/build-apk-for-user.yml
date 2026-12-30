@@ -201,7 +201,8 @@ jobs:
             --v3-signing-enabled true \
             "$FINAL_ARM64"
           "$APKSIGNER" verify --verbose --print-certs "$FINAL_ARM64" | tee "$RUNNER_TEMP/certs.txt"
-          grep -Fx "Signer #1 certificate SHA-256 digest: $RELEASE_SHA256" "$RUNNER_TEMP/certs.txt"
+          digest=$(sed -n 's/^.* certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt" | sort -u)
+          test "$digest" = "$RELEASE_SHA256"
           rm -f "$OUT_DIR"/*.idsig
 
           SIZE_BYTES=$(stat -c%s "$FINAL_ARM64")
@@ -249,7 +250,8 @@ jobs:
             cp artifacts/legado-*-"$product"-arm64-v8a/*.apk dist/
             cp "artifacts/mapping-$product/mapping.txt" "dist/mapping-$product.txt"
             apk=$(echo dist/*-"$product"-arm64-v8a.apk)
-            "$tools/apksigner" verify --print-certs "$apk" | grep -Fx "Signer #1 certificate SHA-256 digest: $RELEASE_SHA256"
+            digest=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^.* certificate SHA-256 digest: //p' | sort -u)
+            test "$digest" = "$RELEASE_SHA256"
             info=$("$tools/aapt" dump badging "$apk" | sed -n '1p')
             echo "$info"
             [[ "$info" == *"name='io.legato.kazusa'"* ]]
