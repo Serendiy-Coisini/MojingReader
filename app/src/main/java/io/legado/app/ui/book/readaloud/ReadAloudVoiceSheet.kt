@@ -129,7 +129,15 @@ fun ReadAloudVoiceSheet(
                 if (group == null) {
                     EngineList(
                         groups = engineGroups,
-                        onSelectEngine = { key -> selectedEngineKey = key },
+                        onSelectEngine = { clickedGroup ->
+                            val singleDefault = clickedGroup.voices.singleOrNull()
+                                ?.takeIf { it.isEngineDefault }
+                            if (singleDefault != null) {
+                                onVoiceSelected(singleDefault.id)
+                            } else {
+                                selectedEngineKey = clickedGroup.key
+                            }
+                        },
                     )
                 } else {
                     VoiceList(
@@ -162,7 +170,7 @@ private fun EmptyVoicesHint() {
 @Composable
 private fun EngineList(
     groups: List<VoiceEngineGroup>,
-    onSelectEngine: (VoiceEngineKey) -> Unit,
+    onSelectEngine: (VoiceEngineGroup) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier
@@ -172,6 +180,7 @@ private fun EngineList(
     ) {
         items(groups, key = { it.key.listKey }) { group ->
             val selectedVoice = group.selectedVoice
+            val isDirectVoice = group.voices.singleOrNull()?.isEngineDefault == true
             TinyClickableSettingItem(
                 title = group.name,
                 description = when {
@@ -188,7 +197,19 @@ private fun EngineList(
                 } else {
                     LegadoTheme.colorScheme.surfaceContainerLow
                 },
-                onClick = { onSelectEngine(group.key) },
+                trailingContent = if (isDirectVoice && selectedVoice != null) {
+                    {
+                        AppIcon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = stringResource(R.string.cloud_tts_selected),
+                            tint = LegadoTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                } else {
+                    null
+                },
+                onClick = { onSelectEngine(group) },
             )
         }
     }

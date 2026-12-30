@@ -46,6 +46,7 @@ data class AudioPlayUiState(
 data class AudioLyricLine(
     val timestampMs: Int,
     val text: String,
+    val seekable: Boolean = timestampMs >= 0,
 )
 
 /** 播放器内的设置弹窗（由 UiState 管理，避免分散在 Screen 本地状态）。 */

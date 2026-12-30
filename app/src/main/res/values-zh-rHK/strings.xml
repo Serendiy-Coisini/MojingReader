@@ -3425,4 +3425,9 @@
     <string name="online_font_downloading">正在下載…</string>
     <string name="online_font_download_done">字體已下載並啟用：%1$s</string>
     <string name="online_font_download_failed">字體下載失敗：%1$s</string>
+    <string name="system_preset_font_hint">系統內置</string>
+    <string name="compose_type_summary">縮進 · 行距 · 段距</string>
+    <string name="padding_summary">正文與頁眉頁腳邊距</string>
+    <string name="audio_play_transcript">文稿</string>
+    <string name="audio_play_cover">封面</string>
 </resources>

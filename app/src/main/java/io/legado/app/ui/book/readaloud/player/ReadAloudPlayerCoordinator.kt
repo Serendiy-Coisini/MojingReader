@@ -86,33 +86,31 @@ class ReadAloudPlayerCoordinator(
     init {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {
-                val existing = voiceGateway.getVoices()
-                if (existing.isEmpty()) {
-                    val httpSources = httpTtsRepository.getAll()
-                    val entries = buildList {
+                val httpSources = httpTtsRepository.getAll()
+                val entries = buildList {
+                    add(
+                        VoiceCatalogEntry(
+                            engineType = ReadAloudVoice.ENGINE_SYSTEM,
+                            engineId = "",
+                            displayName = application.getString(R.string.system_tts),
+                        )
+                    )
+                    httpSources.forEach { http ->
                         add(
                             VoiceCatalogEntry(
-                                engineType = ReadAloudVoice.ENGINE_SYSTEM,
-                                engineId = "",
-                                displayName = application.getString(R.string.system_tts),
+                                engineType = ReadAloudVoice.ENGINE_HTTP,
+                                engineId = http.id.toString(),
+                                displayName = http.name,
+                                sourceRevision = http.lastUpdateTime,
                             )
                         )
-                        httpSources.forEach { http ->
-                            add(
-                                VoiceCatalogEntry(
-                                    engineType = ReadAloudVoice.ENGINE_HTTP,
-                                    engineId = http.id.toString(),
-                                    displayName = http.name,
-                                    sourceRevision = http.lastUpdateTime,
-                                )
-                            )
-                        }
                     }
-                    syncReadAloudVoicesUseCase(
-                        entries = entries,
-                        managedSources = setOf(ReadAloudVoice.MANAGED_BY_CONFIGURED_TTS),
-                    )
                 }
+                syncReadAloudVoicesUseCase(
+                    entries = entries,
+                    managedSources = setOf(ReadAloudVoice.MANAGED_BY_CONFIGURED_TTS),
+                    removeMissingEngineTypes = setOf(ReadAloudVoice.ENGINE_HTTP),
+                )
             }
         }
     }

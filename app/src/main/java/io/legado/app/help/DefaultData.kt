@@ -9,6 +9,9 @@ import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.data.entities.RssSource
 import io.legado.app.data.entities.TxtTocRule
 import io.legado.app.domain.gateway.ReadStyleGateway
+import io.legado.app.domain.model.readaloud.ReadAloudVoice
+import io.legado.app.domain.model.readaloud.VoiceCatalogEntry
+import io.legado.app.domain.usecase.SyncReadAloudVoicesUseCase
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.config.ThemeConfigStore
@@ -167,6 +170,36 @@ object DefaultData {
     fun importDefaultHttpTTS() {
         appDb.httpTTSDao.deleteDefault()
         appDb.httpTTSDao.insert(*httpTTS.toTypedArray())
+        runCatching {
+            val syncVoices = GlobalContext.get().get<SyncReadAloudVoicesUseCase>()
+            val allHttp = appDb.httpTTSDao.all
+            val entries = buildList {
+                add(
+                    VoiceCatalogEntry(
+                        engineType = ReadAloudVoice.ENGINE_SYSTEM,
+                        engineId = "",
+                        displayName = appCtx.getString(io.legado.app.R.string.system_tts),
+                    )
+                )
+                allHttp.forEach { tts ->
+                    add(
+                        VoiceCatalogEntry(
+                            engineType = ReadAloudVoice.ENGINE_HTTP,
+                            engineId = tts.id.toString(),
+                            displayName = tts.name,
+                            sourceRevision = tts.lastUpdateTime,
+                        )
+                    )
+                }
+            }
+            kotlinx.coroutines.runBlocking {
+                syncVoices(
+                    entries = entries,
+                    managedSources = setOf(ReadAloudVoice.MANAGED_BY_CONFIGURED_TTS),
+                    removeMissingEngineTypes = setOf(ReadAloudVoice.ENGINE_HTTP),
+                )
+            }
+        }
     }
 
     fun importDefaultTocRules() {
@@ -196,26 +229,26 @@ object DefaultData {
         appDb.dictRuleDao.insert(*dictRules.toTypedArray())
     }
 
-    private val lowQualityBookSourceRegex = Regex(
-        "(?i)(飞卢|faloo|话本|ihuaben|同人|trxs|耽美|海棠|po18|18禁|lofter|sf轻小说|sfacg|菠萝包|刺猬猫|ciweimao|次元姬|轻之文库|linovel|动漫之家|dmzj)"
-    )
-
     fun importDefaultBookSources() {
+        val dao = appDb.bookSourceDao
+        if (LocalConfig.getInt("bookSourceVersion", 0) == 5) {
+            // 3.3 只更新原版喜马拉雅规则，保留用户分组、开关和其他书源。
+            val fresh = bookSources.single { it.bookSourceUrl == "https://www.ximalaya.com" }
+            val old = dao.getBookSource(fresh.bookSourceUrl) ?: return
+            if (old.lastUpdateTime == 1798541100000L) {
+                dao.update(old.copy(
+                    header = fresh.header,
+                    loginUrl = fresh.loginUrl,
+                    ruleToc = fresh.ruleToc,
+                    ruleContent = fresh.ruleContent,
+                    bookSourceComment = fresh.bookSourceComment,
+                    lastUpdateTime = fresh.lastUpdateTime,
+                ))
+            }
+            return
+        }
         val validSources = bookSources.filter { it.bookSourceUrl.isNotBlank() }
-        val validUrls = validSources.mapTo(hashSetOf()) { it.bookSourceUrl }
-        val previousVersion = LocalConfig.getInt("bookSourceVersion", 0)
-        val allExisting = appDb.bookSourceDao.all
-        val obsolete = allExisting.filter { source ->
-            val tag = "${source.bookSourceName} ${source.bookSourceGroup.orEmpty()} ${source.bookSourceUrl}"
-            (previousVersion in 1..4 && source.bookSourceUrl !in validUrls) ||
-                lowQualityBookSourceRegex.containsMatchIn(tag)
-        }
-        if (obsolete.isNotEmpty()) {
-            appDb.bookSourceDao.delete(*obsolete.toTypedArray())
-        }
-        if (validSources.isNotEmpty()) {
-            appDb.bookSourceDao.insert(*validSources.toTypedArray())
-        }
+        if (validSources.isNotEmpty()) dao.insert(*validSources.toTypedArray())
     }
 
     fun importDefaultReplaceRules() {
@@ -227,15 +260,7 @@ object DefaultData {
     }
 
     fun importDefaultReadConfigs() {
-        ensureBundledFontsInstalled(appCtx)
-        val gateway = runCatching { GlobalContext.get().get<ReadStyleGateway>() }.getOrNull()
-        if (gateway != null && gateway.currentState.selectedIndex == 0) {
-            val cur = ReadBookConfig.durConfig
-            if (cur.bgType != 1 || cur.bgStr != "烟雨青墨.jpg" || cur.textFont.isBlank()) {
-                gateway.applyPreset(0)
-            }
-        }
+        GlobalContext.get().get<ReadStyleGateway>().migrateBundledTypography()
         ReadSessionState.invalidateBackgroundCache()
     }
-
 }

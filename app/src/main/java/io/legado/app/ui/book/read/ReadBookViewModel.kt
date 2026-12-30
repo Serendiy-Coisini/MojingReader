@@ -16,7 +16,6 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookProgress
 import io.legado.app.data.repository.BookRepository
 import io.legado.app.data.repository.ChapterSourceRepository
-import io.legado.app.data.repository.PreparedChapterSourceRestore
 import io.legado.app.data.repository.BookSourceRepository
 import io.legado.app.data.repository.BookmarkRepository
 import io.legado.app.data.repository.HighlightRuleRepository
@@ -60,7 +59,6 @@ import io.legado.app.exception.NoStackTraceException
 import io.legado.app.feature.reader.core.navigation.ReaderChapterPagePosition
 import io.legado.app.feature.reader.core.navigation.ReaderPageContext
 import io.legado.app.help.book.BookHelp
-import io.legado.app.help.book.ChapterSourceEditedException
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.isEpub
 import io.legado.app.help.book.isLocal
@@ -188,7 +186,6 @@ class ReadBookViewModel(
     @Volatile private var composePageContext: ReaderPageContext? = null
     private var composeProgressJob: Job? = null
     private var readBookSyncJob: Job? = null
-    private var pendingChapterSourceRestore: PreparedChapterSourceRestore? = null
     private val _readAloudProgress = MutableStateFlow(currentReadAloudProgress())
     val readAloudProgress = _readAloudProgress.asStateFlow()
 
@@ -658,7 +655,7 @@ class ReadBookViewModel(
     /** 离线缓存域；范围预览是弹窗瞬态，仍留在 UiState（同 pendingBookmarkTarget）。 */
     private val cacheDelegate by lazy {
         ReadBookCacheDelegate(
-            context, viewModelScope, bookRepository,
+            context, viewModelScope, bookRepository, chapterSourceRepository, _uiState,
             emit = { _effects.tryEmit(it) },
             onPreview = { preview -> _uiState.update { it.copy(cacheRangePreview = preview) } },
         )
@@ -924,8 +921,8 @@ class ReadBookViewModel(
             is ReadBookIntent.ToggleAutoPage -> _effects.tryEmit(ReadBookEffect.ToggleAutoPage)
             is ReadBookIntent.StopAutoPage -> _effects.tryEmit(ReadBookEffect.StopAutoPage)
             is ReadBookIntent.RefreshCurrentChapter -> refreshCurrentChapter()
-            is ReadBookIntent.RefreshAllChapters -> refreshAllChapters()
-            is ReadBookIntent.RefreshContentAfter -> refreshContentAfter()
+            is ReadBookIntent.RefreshAllChapters -> cacheDelegate.refreshAllChapters()
+            is ReadBookIntent.RefreshContentAfter -> cacheDelegate.refreshContentAfter()
             is ReadBookIntent.ChangeReplaceRule ->
                 replaceRuleDelegate.changeUseReplaceRule(intent.enabled)
             is ReadBookIntent.SetReplaceRuleEnabled ->
@@ -1073,7 +1070,7 @@ class ReadBookViewModel(
                 readRecordAliasDelegate.resolve(intent.merge, intent.rememberChoice)
             is ReadBookIntent.ClearReadRecordAliasDecisions -> readRecordAliasDelegate.clearDecisions()
             is ReadBookIntent.DismissDialog -> {
-                pendingChapterSourceRestore = null
+                cacheDelegate.dismissRestore()
                 _uiState.update { it.copy(activeDialog = null) }
             }
             is ReadBookIntent.ShowLogin -> {
@@ -1636,12 +1633,12 @@ class ReadBookViewModel(
                 ReadBook.book?.takeIf {
                     it.bookUrl == intent.target.bookUrl && it.origin == intent.target.defaultOrigin
                 }?.let {
-                    saveContent(it, intent)
+                    cacheDelegate.saveContent(it, intent)
                 }
             }
-            is ReadBookIntent.RestoreSelectedChapter -> restoreChapterSource(expected = intent.target)
-            ReadBookIntent.RestoreChapterSource -> restoreChapterSource()
-            ReadBookIntent.ConfirmRestoreChapterSource -> restoreChapterSource(confirmed = true)
+            is ReadBookIntent.RestoreSelectedChapter -> cacheDelegate.restoreChapterSource(expected = intent.target)
+            ReadBookIntent.RestoreChapterSource -> cacheDelegate.restoreChapterSource()
+            ReadBookIntent.ConfirmRestoreChapterSource -> cacheDelegate.restoreChapterSource(confirmed = true)
 
             is ReadBookIntent.OnResume -> handleOnResume()
             is ReadBookIntent.OnPause -> handleOnPause()
@@ -1975,7 +1972,8 @@ class ReadBookViewModel(
             textColorEInk = dur.getTextColorEInk(),
             textFont = config.textFont,
             titleFont = config.titleFont,
-            pageAnim = actualConfig.getPageAnim(), bookPageAnim = ReadBook.book?.config?.pageAnim,
+            pageAnim = actualConfig.getPageAnim(),
+            bookPageAnim = ReadBook.book?.config?.pageAnim,
             pageAnimEInk = actualConfig.getPageAnimEInk(),
             pageAnimSpeed = actualConfig.getPageAnimSpeed(),
             shareLayout = config.shareLayout,
@@ -2346,99 +2344,9 @@ class ReadBookViewModel(
         refreshCurrentChapter()
     }
 
-    private fun refreshContentAfter() {
-        execute {
-            ReadBook.book?.let { book ->
-                bookRepository.getChapters(
-                    book.bookUrl,
-                    ReadBook.durChapterIndex,
-                    book.totalChapterNum
-                ).forEach { chapter ->
-                    BookHelp.delContent(book, chapter)
-                }
-                ReadBook.loadContent(false)
-            }
-        }
-    }
-
-    // Backward-compatible alias for Activity
-    fun refreshContentAfter(book: Book) {
-        refreshContentAfter()
-    }
-
-    private fun refreshAllChapters() {
-        execute {
-            ReadBook.book?.let { book ->
-                BookHelp.clearCache(book)
-                ReadBook.loadContent(false)
-            }
-        }
-    }
-
-    // Backward-compatible alias for Activity
-    fun refreshContentAll(book: Book) {
-        refreshAllChapters()
-    }
-
-    private fun saveContent(book: Book, intent: ReadBookIntent.SaveChapterContent) {
-        val chapterIndex = intent.target.chapterIndex
-        execute {
-            chapterSourceRepository.save(
-                book, chapterIndex, intent.content, intent.origin, intent.originName,
-                intent.target.chapterUrl, intent.themeFingerprint,
-            )
-            ReadBook.onChapterSourceContentChanged(book.bookUrl, chapterIndex)
-            // 后台完成的单章换源可能对应非当前章：只落盘，不打断当前页重新排版/加载。
-            if (ReadBook.isCurrentBook(book) && chapterIndex == ReadBook.durChapterIndex) {
-                ReadBook.loadContent(chapterIndex, resetPageOffset = false, preserveReadAloudPosition = true)
-            }
-        }.onError {
-            AppLog.put("单章换源保存失败", it)
-            val message = if (it is ChapterSourceEditedException) {
-                context.getString(R.string.reader_source_edited)
-            } else {
-                context.getString(R.string.reader_source_save_failed, it.localizedMessage)
-            }
-            _effects.tryEmit(ReadBookEffect.ShowToast(message))
-        }
-    }
-
-    private fun restoreChapterSource(confirmed: Boolean = false, expected: ChapterSourceTarget? = null) {
-        val state = _uiState.value
-        if (state.restoringChapterSource) return
-        val book = state.book ?: return
-        val index = state.durChapterIndex
-        val pending = pendingChapterSourceRestore
-        pendingChapterSourceRestore = null
-        _uiState.update { it.copy(restoringChapterSource = true, activeDialog = null) }
-        execute {
-            val target = if (confirmed) pending else chapterSourceRepository.prepare(book, index)
-            if (target == null || target.bookUrl != book.bookUrl || target.chapterIndex != index ||
-                (expected != null && (expected.bookUrl != target.bookUrl || expected.defaultOrigin != book.origin ||
-                    expected.chapterIndex != index || expected.chapterUrl != target.chapter.url)) ||
-                !ReadBook.isCurrentBook(book) || ReadBook.durChapterIndex != index
-            ) {
-                throw NoStackTraceException(context.getString(R.string.reader_source_stale))
-            }
-            if (target.hasManualChanges && !confirmed) {
-                pendingChapterSourceRestore = target
-                _uiState.update { it.copy(activeDialog = ReadBookDialog.ConfirmRestoreChapterSource) }
-                return@execute
-            }
-            if (!chapterSourceRepository.restore(target, confirmed)) {
-                throw NoStackTraceException(context.getString(R.string.reader_source_stale))
-            }
-            ReadBook.onChapterSourceContentChanged(book.bookUrl, index)
-            if (ReadBook.isCurrentBook(book) && ReadBook.durChapterIndex == index) {
-                ReadBook.loadContent(index, resetPageOffset = false, preserveReadAloudPosition = true)
-            }
-        }.onError {
-            AppLog.put("恢复默认书源失败", it)
-            _effects.tryEmit(ReadBookEffect.ShowToast(context.getString(R.string.reader_source_restore_failed, it.localizedMessage)))
-        }.onFinally {
-            _uiState.update { it.copy(restoringChapterSource = false) }
-        }
-    }
+    // Activity 兼容入口
+    fun refreshContentAfter(book: Book) = cacheDelegate.refreshContentAfter()
+    fun refreshContentAll(book: Book) = cacheDelegate.refreshAllChapters()
 
     fun reverseContent() {
         execute {

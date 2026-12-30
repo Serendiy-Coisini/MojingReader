@@ -1212,6 +1212,7 @@ private fun TypographyFontSelectSheet(
         onSelectSystemTypeface = onSelectSystemTypeface,
         onOpenFolderPicker = { fontFolderLauncher.launch(null) },
         systemTypefaces = systemTypefaces,
+        selectedSystemTypeface = preferences?.systemTypefaces ?: 0,
     )
 }
 

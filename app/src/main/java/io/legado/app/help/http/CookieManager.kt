@@ -150,6 +150,32 @@ object CookieManager {
         }
     }
 
+    /**
+     * 将持久化在 [CookieStore] 中的登录 Cookie 同步注入到系统 WebView，不清除现有会话 Cookie，
+     * 仅向请求的主机写入，不把主机专属的 Cookie 扩展到所有子域。
+     */
+    fun syncToWebView(vararg urls: String) {
+        val cookieManager = runCatching { CookieManager.getInstance() }.getOrNull() ?: return
+        runCatching { cookieManager.setAcceptCookie(true) }
+        var wroteAny = false
+        for (rawUrl in urls) {
+            if (rawUrl.isBlank()) continue
+            val baseUrl = NetworkUtils.getBaseUrl(rawUrl) ?: continue
+            val cookieStr = CookieStore.getCookie(rawUrl)
+            if (cookieStr.isBlank()) continue
+            val pairs = cookieStr.splitNotBlank(";")
+            for (pair in pairs) {
+                val trimmed = pair.trim()
+                if (trimmed.isEmpty() || !trimmed.contains('=')) continue
+                cookieManager.setCookie(baseUrl, "$trimmed; Path=/")
+                wroteAny = true
+            }
+        }
+        if (wroteAny) {
+            runCatching { cookieManager.flush() }
+        }
+    }
+
     fun List<Cookie>.getString() = buildString {
         this@getString.forEachIndexed { index, cookie ->
             if (index > 0) append("; ")

@@ -122,10 +122,16 @@ class BackstageWebView(
                     webView.loadDataWithBaseURL(url, html, "text/html", getEncoding(), url)
                 }
 
-                else -> if (headerMap == null) {
-                    webView.loadUrl(url!!)
-                } else {
-                    webView.loadUrl(url!!, headerMap)
+                else -> {
+                    io.legado.app.help.http.CookieManager.syncToWebView(
+                        *listOfNotNull(url, tag).toTypedArray()
+                    )
+                    val cleanHeaders = headerMap?.filterKeys { !it.equals("Cookie", ignoreCase = true) }
+                    if (cleanHeaders.isNullOrEmpty()) {
+                        webView.loadUrl(url!!)
+                    } else {
+                        webView.loadUrl(url!!, cleanHeaders)
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -136,6 +142,11 @@ class BackstageWebView(
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     private fun createWebView(): WebView {
         val webView = WebView(appCtx)
+        runCatching {
+            val cm = CookieManager.getInstance()
+            cm.setAcceptCookie(true)
+            cm.setAcceptThirdPartyCookies(webView, true)
+        }
         val settings = webView.settings
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -172,8 +183,12 @@ class BackstageWebView(
     private fun setCookie(url: String) {
         tag?.let {
             Coroutine.async(executeContext = IO) {
+                val domain = io.legado.app.utils.NetworkUtils.getSubDomainOrNull(it) ?: return@async
+                if (domain != io.legado.app.utils.NetworkUtils.getSubDomainOrNull(url)) return@async
                 val cookie = CookieManager.getInstance().getCookie(url)
-                CookieStore.setCookie(it, cookie)
+                if (!cookie.isNullOrBlank()) {
+                    CookieStore.replaceCookie(it, cookie)
+                }
             }
         }
     }

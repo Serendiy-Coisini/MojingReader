@@ -31,13 +31,13 @@ class CompactChoiceMenuContractTest {
         assertFalse("GlobalThemePage 仍自带 showPageAnimMenu", theme.contains("showPageAnimMenu"))
         assertTrue("GlobalThemePage 缺少 pageAnimChoices", theme.contains("pageAnimChoices"))
         assertEquals(
-            "GlobalThemePage 的 AppChoiceDropdown 数量（原有速度 + 新增动画）",
-            2,
+            "GlobalThemePage 的 AppChoiceDropdown 数量（手动动画、自动动画和速度）",
+            3,
             Regex("AppChoiceDropdown\\(").findAll(theme).count(),
         )
-        assertEquals(2, Regex("selectedId =").findAll(theme).count())
-        assertEquals(2, Regex("compact = true").findAll(theme).count())
-        assertEquals(2, Regex("modifier = this\\.modifier").findAll(theme).count())
+        assertEquals(3, Regex("selectedId =").findAll(theme).count())
+        assertEquals(3, Regex("compact = true").findAll(theme).count())
+        assertEquals(3, Regex("modifier = this\\.modifier").findAll(theme).count())
 
         val manga = sourceOf(MANGA)
         val cell = manga.substringAfter("private fun MangaClickAreaCell(")
@@ -69,12 +69,14 @@ class CompactChoiceMenuContractTest {
 
     @Test
     fun choicesKeepLocalizedAccessibleTitle() {
-        assertEquals(
-            "翻页动画应有稳定名称（TinySettingItem + AppChoiceDropdown 各一处）",
-            2,
-            Regex("title = stringResource\\(R\\.string\\.page_anim\\)")
-                .findAll(sourceOf(GLOBAL_THEME)).count(),
-        )
+        val theme = sourceOf(GLOBAL_THEME)
+        for (name in listOf("manual_page_anim", "auto_page_anim")) {
+            assertEquals(
+                "$name 应有稳定名称（TinySettingItem + AppChoiceDropdown 各一处）",
+                2,
+                Regex.escape("title = stringResource(R.string.$name)").toRegex().findAll(theme).count(),
+            )
+        }
         assertTrue(
             "九宫格点击区域应有本地化的稳定无障碍名称",
             sourceOf(MANGA).contains(

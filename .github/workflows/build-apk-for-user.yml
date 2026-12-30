@@ -20,7 +20,7 @@ on:
         default: appCore
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-apk-for-user-${{ github.ref }}
@@ -29,14 +29,18 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        product: ${{ fromJSON(github.event_name == 'push' && '["appCore","appComic"]' || format('["{0}"]', inputs.product)) }}
     env:
-      PRODUCT: ${{ github.event.inputs.product || 'appCore' }}
-      PRODUCT_TAG: "${{ github.event.inputs.product == 'appComic' && 'comic' || 'core' }}"
+      PRODUCT: ${{ matrix.product }}
+      PRODUCT_TAG: "${{ matrix.product == 'appComic' && 'comic' || 'core' }}"
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.inputs.branch || github.ref_name }}
+          ref: ${{ github.event.inputs.branch || github.sha }}
           fetch-depth: 0
           submodules: true
 
@@ -51,21 +55,7 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: user-apk-keystore-v1
-
-      - name: Ensure signing keystore exists
-        run: |
-          mkdir -p ~/.android
-          if [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore ~/.android/debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          fail-on-cache-miss: true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -122,28 +112,14 @@ jobs:
       - name: Compute release version
         id: ver
         run: |
-          if [ "${GITHUB_RUN_NUMBER}" -le 4 ]; then
-            VERSION="3.2"
-            APK_PREFIX="legado-3.2-lite"
+          subject=$(git log -1 --format=%s)
+          if [[ "$subject" =~ ^release:\ ([0-9]+\.[0-9]+)($|[[:space:]]) ]]; then
+            VERSION="${BASH_REMATCH[1]}"
           else
-            MINOR=$((GITHUB_RUN_NUMBER - 2))
-            VERSION="3.${MINOR}"
-            APK_PREFIX="legado-${VERSION}"
+            VERSION="3.$((GITHUB_RUN_NUMBER - 2))"
           fi
-          COMMIT_SUBJECT=$(git log -1 --pretty=format:"%s")
-          COMMIT_BODY=$(git log -1 --pretty=format:"%b")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "apk_prefix=$APK_PREFIX" >> "$GITHUB_OUTPUT"
-          {
-            echo "notes<<EOF"
-            echo "### 更新说明"
-            echo ""
-            echo "- ${COMMIT_SUBJECT}"
-            if [ -n "$COMMIT_BODY" ]; then
-              echo "$COMMIT_BODY"
-            fi
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+          echo "apk_prefix=legado-$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Build Signed Release APK
         run: |
@@ -176,7 +152,7 @@ jobs:
           import sys, zipfile
           src, dst = sys.argv[1], sys.argv[2]
           # aapt2 写入 UTF-8 文件名时未置 EFS 0x800 标记，显式指定 metadata_encoding='utf-8'
-          # 防止 Python zipfile 按 CP437 误解码导致中文资源（如烟雨青墨.jpg、方正盛世楷书.ttf）乱码丢失。
+          # 防止 Python zipfile 按 CP437 误解码导致中文资源（如烟雨青墨.jpg）乱码丢失。
           with zipfile.ZipFile(src, 'r', metadata_encoding='utf-8') as zin, zipfile.ZipFile(dst, 'w') as zout:
               for info in zin.infolist():
                   fn = info.filename
@@ -198,10 +174,10 @@ jobs:
 
           with zipfile.ZipFile(dst, 'r') as zcheck:
               names = set(zcheck.namelist())
-              for required in ('assets/bg/烟雨青墨.jpg', 'assets/font/方正盛世楷书.ttf'):
+              for required in ('assets/bg/烟雨青墨.jpg',):
                   if required not in names or zcheck.getinfo(required).file_size <= 0:
                       raise SystemExit(f"关键内置中文资源校验失败: {required}")
-              print("Verified UTF-8 assets intact:", 'assets/bg/烟雨青墨.jpg', 'assets/font/方正盛世楷书.ttf')
+              print("Verified UTF-8 assets intact:", 'assets/bg/烟雨青墨.jpg')
           PY
 
           FINAL_ARM64="$OUT_DIR/${PREFIX}-${PRODUCT_TAG}-arm64-v8a.apk"
@@ -223,7 +199,7 @@ jobs:
           SIZE_BYTES=$(stat -c%s "$FINAL_ARM64")
           echo "Final signed arm64-v8a APK size: $SIZE_BYTES bytes ($(awk "BEGIN {printf \"%.2f MiB / %.2f MB\", $SIZE_BYTES/1048576, $SIZE_BYTES/1000000}"))"
           ls -lh "$OUT_DIR"
-          if [ "$SIZE_BYTES" -ge 26214400 ]; then
+          if [[ "$PRODUCT_TAG" == core && "$SIZE_BYTES" -ge 26214400 ]]; then
             echo "ERROR: APK size ($SIZE_BYTES bytes) exceeds 25 MiB!"
             exit 1
           fi
@@ -234,12 +210,53 @@ jobs:
           name: ${{ steps.ver.outputs.apk_prefix }}-${{ env.PRODUCT_TAG }}-arm64-v8a
           path: release-apks/*arm64-v8a.apk
 
-      - name: Publish Signed APK to GitHub Releases
-        if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v3
+      - name: Upload R8 mapping
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: v${{ steps.ver.outputs.version }}
-          name: "${{ steps.ver.outputs.version }}"
-          body: ${{ steps.ver.outputs.notes }}
-          files: release-apks/*.apk
-          prerelease: false
+          name: mapping-${{ env.PRODUCT_TAG }}
+          path: app/build/outputs/mapping/${{ env.PRODUCT }}Release/mapping.txt
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Check both products and publish together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          mkdir dist previous
+          gh release download --pattern '*-core-arm64-v8a.apk' --dir previous
+          cert() {
+            "$tools/apksigner" verify --print-certs "$1" | sed -n 's/^.*[Ss]igner[^:]*[: ] *certificate SHA-256 digest: //p'
+          }
+          prior=$(cert previous/*.apk)
+          test -n "$prior"
+          for product in core comic; do
+            cp artifacts/legado-*-"$product"-arm64-v8a/*.apk dist/
+            cp "artifacts/mapping-$product/mapping.txt" "dist/mapping-$product.txt"
+            apk=$(echo dist/*-"$product"-arm64-v8a.apk)
+            test "$(cert "$apk")" = "$prior"
+            info=$("$tools/aapt" dump badging "$apk" | sed -n '1p')
+            echo "$info"
+            [[ "$info" == *"name='io.legato.kazusa'"* ]]
+            [[ "$info" == *"versionCode='$((10000 + GITHUB_RUN_NUMBER))'"* ]]
+            version=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<< "$info")
+            [[ "$version" =~ ^[0-9]+\.[0-9]+$ ]]
+            test "$apk" = "dist/legado-$version-$product-arm64-v8a.apk"
+            test "${expected:-$version}" = "$version"
+            expected=$version
+          done
+          git log -1 --format=%B > notes.md
+          gh release create "v$version" dist/* --target "$GITHUB_SHA" --title "$version" --notes-file notes.md

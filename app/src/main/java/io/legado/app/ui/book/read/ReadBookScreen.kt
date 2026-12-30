@@ -590,6 +590,7 @@ private fun ReadBookSheetContent(
             onSelectSystemTypeface = { onIntent(ReadBookIntent.SelectSystemTypeface(it)) },
             onOpenFolderPicker = { onIntent(ReadBookIntent.OpenFontFolderPicker) },
             systemTypefaces = fontSelectSystemTypefaces,
+            selectedSystemTypeface = preferences.systemTypefaces,
         )
     }
     if (state.activeSheet is ReadBookSheet.TitleFontSelect) {
@@ -603,6 +604,7 @@ private fun ReadBookSheetContent(
             onSelectSystemTypeface = { onIntent(ReadBookIntent.SelectTitleSystemTypeface(it)) },
             onOpenFolderPicker = { onIntent(ReadBookIntent.OpenFontFolderPicker) },
             systemTypefaces = fontSelectSystemTypefaces,
+            selectedSystemTypeface = preferences.systemTypefaces,
         )
     }
     if (state.activeSheet is ReadBookSheet.ToolButtonConfig) {

@@ -31,8 +31,9 @@ class CronetInterceptor(private val cookieJar: CookieJar) : Interceptor {
         val cronetException: Exception
         try {
             val builder: Request.Builder = original.newBuilder()
-            //移除Keep-Alive,手动设置会导致400 BadRequest
+            //移除Keep-Alive与Connection,HTTP/2下携带连接级首部会导致400 BadRequest
             builder.removeHeader("Keep-Alive")
+            builder.removeHeader("Connection")
             builder.removeHeader("Accept-Encoding")
 
             // https://github.com/gedoor/legado/issues/5025#issuecomment-2851156500

@@ -292,7 +292,7 @@ object ReadBookConfig {
         get() = config.letterSpacing.takeIf { it.isFinite() } ?: 0.1f
 
     val lineSpacingExtra: Int
-        get() = config.lineSpacingExtra.takeIf { it > 0 } ?: 12
+        get() = config.lineSpacingExtra.takeIf { it > 0 } ?: 15
 
     val titleLineSpacingExtra: Int
         get() = config.titleLineSpacingExtra.takeIf { it > 0 } ?: 12
@@ -622,8 +622,8 @@ object ReadBookConfig {
         private val shadowColor: String = "#3E3D3B",
         private val shadowColorN: String = "#3E3D3B",
         val letterSpacing: Float = 0.1f,//字间距
-        val lineSpacingExtra: Int = 12,//行间距
-        val paragraphSpacing: Int = 2,//段距
+        val lineSpacingExtra: Int = 15,//行间距（默认 0.5）
+        val paragraphSpacing: Int = 15,//段距（默认 1.5）
         val titleMode: Int = 0,//标题位置 0:居左 1:居中 2:隐藏
         val titleSize: Int = 4,//标题字号：相对模式为相对正文的偏移，绝对模式为绝对 sp
         val titleSizeRelative: Boolean? = null,//是否相对正文：null 表示按旧值自动识别

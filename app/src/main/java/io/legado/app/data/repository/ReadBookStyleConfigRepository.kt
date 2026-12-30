@@ -88,6 +88,16 @@ class ReadBookStyleConfigRepository(
         save()
     }
 
+    override fun migrateBundledTypography() {
+        var changed = false
+        fun migrate(current: ReadBookConfig.Config): ReadBookConfig.Config =
+            migrateLegacyStyle(current).also { if (it !== current) changed = true }
+
+        for (i in 0 until READ_STYLE_PRESET_COUNT) configStore.updateStyleAt(i, ::migrate)
+        configStore.updateEffective(index = 0, useShare = true, transform = ::migrate)
+        if (changed) save()
+    }
+
     override fun applyPreset(index: Int): Boolean {
         val preset = DefaultData.readConfigs.getOrNull(index) ?: return false
         val copy = parseReadStyleConfig(GSON, GSON.toJson(preset)).getOrNull()
@@ -532,3 +542,10 @@ internal class ReadStyleSaveQueue(
         snapshots.trySend(snapshot).getOrThrow()
     }
 }
+
+// 只替换 3.3 整组默认值，保留用户修改过的排版和本地字体文件。
+internal fun migrateLegacyStyle(current: ReadBookConfig.Config): ReadBookConfig.Config =
+    if (current.textFont == "方正盛世楷书.ttf" && current.lineSpacingExtra == 18 &&
+        current.paragraphSpacing == 20 && current.paragraphIndent == "　　"
+    ) current.copy(textFont = "", lineSpacingExtra = 15, paragraphSpacing = 15)
+    else current

@@ -106,6 +106,9 @@ fun FontSelectGrid(
     onSelectFont: (FileDoc) -> Unit,
     emptyText: String? = null,
     reloadKey: Int = 0,
+    systemTypefaces: Array<String>? = null,
+    selectedSystemTypeface: Int = 0,
+    onSelectSystemTypeface: ((Int) -> Unit)? = null,
     otherSettings: OtherSettingsGateway = koinInject(),
 ) {
     val context = LocalContext.current
@@ -153,6 +156,20 @@ fun FontSelectGrid(
             FontSort.DateDesc -> compareByDescending<FileDoc> { it.lastModified }
         }
         filtered.sortedWith(comparator)
+    }
+
+    val visibleSystemTypefaces = remember(systemTypefaces, onSelectSystemTypeface, searchQuery) {
+        if (systemTypefaces == null || onSelectSystemTypeface == null) {
+            emptyList()
+        } else {
+            systemTypefaces.mapIndexedNotNull { index, name ->
+                if (searchQuery.isBlank() || name.contains(searchQuery, ignoreCase = true)) {
+                    index to name
+                } else {
+                    null
+                }
+            }
+        }
     }
 
     val pendingDownloadPresets = remember(fontItems, searchQuery) {
@@ -233,7 +250,7 @@ fun FontSelectGrid(
             ) {
                 CircularProgressIndicator()
             }
-        } else if (filteredItems.isEmpty() && pendingDownloadPresets.isEmpty()) {
+        } else if (visibleSystemTypefaces.isEmpty() && filteredItems.isEmpty() && pendingDownloadPresets.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -254,6 +271,14 @@ fun FontSelectGrid(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.height(fontGridHeight),
             ) {
+                items(visibleSystemTypefaces, key = { "system:${it.first}" }) { (index, name) ->
+                    SystemTypefaceItem(
+                        name = name,
+                        typefaceIndex = index,
+                        isSelected = selectedFontName.isNullOrBlank() && selectedSystemTypeface == index,
+                        onClick = { onSelectSystemTypeface?.invoke(index) },
+                    )
+                }
                 items(pendingDownloadPresets, key = { "preset:${it.fileName}" }) { preset ->
                     val isDownloading = preset.fileName in downloadingFonts
                     DownloadableFontItem(
@@ -303,6 +328,63 @@ private fun fontFolderMessage(folder: FontFolderRead?): String? = when (folder) 
     is FontFolderRead.Loaded -> if (folder.fonts.isEmpty()) {
         stringResource(R.string.font_folder_no_fonts)
     } else null
+}
+
+@Composable
+private fun SystemTypefaceItem(
+    name: String,
+    typefaceIndex: Int,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    val fontFamily = when (typefaceIndex) {
+        1 -> FontFamily.Serif
+        2 -> FontFamily.Monospace
+        else -> FontFamily.Default
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(LegadoTheme.colorScheme.surface, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.height(48.dp),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = name,
+                    style = LegadoTheme.typography.bodyMedium.copy(fontFamily = fontFamily),
+                    color = LegadoTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(R.string.system_preset_font_hint),
+                    style = LegadoTheme.typography.labelSmall,
+                    color = LegadoTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (isSelected) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = null,
+                    tint = LegadoTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable

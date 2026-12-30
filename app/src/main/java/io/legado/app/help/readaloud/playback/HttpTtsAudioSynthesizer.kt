@@ -75,6 +75,24 @@ class HttpTtsAudioSynthesizer(private val repository: HttpTtsRepository) {
         var ownedStream: InputStream? = null
         return try {
             currentCoroutineContext().ensureActive()
+            if (EdgeNeuralTtsClient.isEdgeUrl(source.url)) {
+                val edgeInput = EdgeNeuralTtsClient.synthesize(source.url, text, source.speed)
+                val edgeStream = object : FilterInputStream(edgeInput) {
+                    private val closed = AtomicBoolean()
+                    override fun close() {
+                        if (closed.compareAndSet(false, true)) {
+                            try {
+                                edgeInput.close()
+                            } finally {
+                                quota.close()
+                                cancellation?.cancel()
+                            }
+                        }
+                    }
+                }
+                ownedStream = edgeStream
+                return edgeStream
+            }
             val catalog = HttpTtsEmotionMapper.parseCatalog(voice?.emotionCatalogJson).ifEmpty {
                 HttpTtsEmotionMapper.parseCatalog(repository.getEmotionCatalog(source.id.toString()))
             }

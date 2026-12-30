@@ -106,6 +106,7 @@ sealed interface SourceLoginIntent {
     data object ShowLog : SourceLoginIntent
     data class CopyLoginHeader(val content: String) : SourceLoginIntent
     data object DismissSheet : SourceLoginIntent
+    data object WebViewDisposed : SourceLoginIntent
     data object Back : SourceLoginIntent
 }
 

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +23,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.FormatLineSpacing
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.SpaceBar
@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,6 +88,7 @@ fun GlobalThemePage(
     eyeProtectionEnabled: Boolean,
     onOpenBgTextConfig: (Int) -> Unit,
     onOpenTypographyConfig: () -> Unit,
+    onOpenFontSelect: () -> Unit = {},
     onOpenPaddingConfig: () -> Unit,
     onShareLayoutChange: (Boolean) -> Unit,
     onStyleSelect: (Int) -> Unit,
@@ -104,48 +106,133 @@ fun GlobalThemePage(
     val isNightTheme = LegadoTheme.isDark
 
     val configList = styleConfig.styleItems
+    val systemTypefaceNames = stringArrayResource(R.array.system_typefaces)
+    val currentFontLabel = remember(styleConfig.textFont, preferences.systemTypefaces, systemTypefaceNames) {
+        val raw = styleConfig.textFont.trim()
+        if (raw.isEmpty()) {
+            systemTypefaceNames.getOrElse(preferences.systemTypefaces) {
+                systemTypefaceNames.firstOrNull().orEmpty()
+            }
+        } else {
+            raw.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
+                .ifBlank { raw }
+        }
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
     ) {
+        TinySliderSettingItem(
+            title = stringResource(R.string.text_size),
+            value = textSize.toFloat(),
+            valueRange = 5f..50f,
+            steps = 44,
+            modifier = Modifier.fillMaxWidth(),
+            onValueChange = { value ->
+                onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.TextSize(value.toInt())))
+            },
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        // 字体与排版显式双卡片入口：带明确中文标题与当前字体/排版摘要，消除原本无字图标导致的找不到排版界面问题
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TinySliderSettingItem(
-                title = stringResource(R.string.text_size),
-                value = textSize.toFloat(),
-                valueRange = 5f..50f,
-                steps = 44,
-                modifier = Modifier.weight(1f),
-                onValueChange = { value ->
-                    onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.TextSize(value.toInt())))
-                },
-            )
             NormalCard(
-                onClick = onOpenTypographyConfig,
+                onClick = onOpenFontSelect,
                 modifier = Modifier
-                    .height(56.dp)
-                    .aspectRatio(1f),
+                    .weight(1f)
+                    .height(58.dp),
                 containerColor = LegadoTheme.colorScheme.surfaceContainerLow,
-                cornerRadius = 12.dp
+                cornerRadius = CompactCardCornerRadius,
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize(),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp),
                 ) {
                     AppIcon(
                         imageVector = Icons.Default.TextFields,
-                        contentDescription = stringResource(R.string.compose_type),
+                        contentDescription = stringResource(R.string.select_font),
+                        tint = LegadoTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        AppText(
+                            text = stringResource(R.string.select_font),
+                            style = LegadoTheme.typography.titleSmallEmphasized,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        AppText(
+                            text = currentFontLabel,
+                            style = LegadoTheme.typography.labelSmall,
+                            color = LegadoTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    AppIcon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
                         tint = LegadoTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            NormalCard(
+                onClick = onOpenTypographyConfig,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(58.dp),
+                containerColor = LegadoTheme.colorScheme.surfaceContainerLow,
+                cornerRadius = CompactCardCornerRadius,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp),
+                ) {
+                    AppIcon(
+                        imageVector = Icons.Default.FormatLineSpacing,
+                        contentDescription = stringResource(R.string.compose_type),
+                        tint = LegadoTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        AppText(
+                            text = stringResource(R.string.compose_type),
+                            style = LegadoTheme.typography.titleSmallEmphasized,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        AppText(
+                            text = stringResource(R.string.compose_type_summary),
+                            style = LegadoTheme.typography.labelSmall,
+                            color = LegadoTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    AppIcon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = LegadoTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(8.dp))
 
         // Style section label + Day/Night
         NormalCard(
@@ -442,15 +529,26 @@ fun GlobalThemePage(
                 NormalCard(
                     modifier = this.modifier
                         .height(56.dp)
-                        .aspectRatio(1f),
+                        .width(64.dp),
                     containerColor = LegadoTheme.colorScheme.surfaceContainerLow,
                     cornerRadius = CompactCardCornerRadius,
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
                         AppIcon(
                             imageVector = Icons.Default.Speed,
                             contentDescription = stringResource(R.string.page_anim_speed),
                             tint = LegadoTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        AppText(
+                            text = pageAnimSpeedLabels.getOrElse(pageAnimSpeed) { "" },
+                            style = LegadoTheme.typography.labelSmall,
+                            color = LegadoTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -459,15 +557,26 @@ fun GlobalThemePage(
                 onClick = onOpenPaddingConfig,
                 modifier = Modifier
                     .height(56.dp)
-                    .aspectRatio(1f),
+                    .width(64.dp),
                 containerColor = LegadoTheme.colorScheme.surfaceContainerLow,
-                cornerRadius = 12.dp,
+                cornerRadius = CompactCardCornerRadius,
             ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
                     AppIcon(
                         imageVector = Icons.Default.SpaceBar,
                         contentDescription = stringResource(R.string.padding),
                         tint = LegadoTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    AppText(
+                        text = stringResource(R.string.padding),
+                        style = LegadoTheme.typography.labelSmall,
+                        color = LegadoTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
                 }
             }

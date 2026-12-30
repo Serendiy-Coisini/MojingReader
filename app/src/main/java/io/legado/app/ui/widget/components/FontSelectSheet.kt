@@ -5,7 +5,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,7 +22,6 @@ import io.legado.app.R
 import io.legado.app.help.importFontFiles
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.modalBottomSheet.SheetAction
-import io.legado.app.ui.widget.components.modalBottomSheet.SheetMenuAction
 import io.legado.app.utils.FileDoc
 import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.toastOnUi
@@ -41,9 +39,6 @@ import java.io.File
  */
 private val fontPickMimeTypes = arrayOf("*/*")
 
-// 系统字体菜单的稳定 ID：字体名可能重复（同名不同文件），用序号定位。
-private const val FontTypefaceIdPrefix = "font_typeface:"
-
 @Composable
 fun FontSelectSheet(
     show: Boolean = true,
@@ -58,11 +53,12 @@ fun FontSelectSheet(
     folderContentDescription: String? = null,
     onSelectSystemTypeface: ((Int) -> Unit)? = null,
     systemTypefaces: Array<String>? = null,
+    selectedSystemTypeface: Int = 0,
     emptyText: String? = null,
 ) {
     val context = LocalContext.current
     val selectedFontName = remember(selectedFontPath) {
-        selectedFontPath?.let {
+        selectedFontPath?.takeIf { it.isNotBlank() }?.let {
             runCatching {
                 val uri = it.toUri()
                 if (uri.isContentScheme()) {
@@ -94,30 +90,9 @@ fun FontSelectSheet(
         show = show,
         onDismissRequest = onDismissRequest,
         title = title,
-        // 系统字体菜单：条目由传入的字体数组动态生成。字体名可能重复（同名不同文件），
-        // 因此 ID 用序号而不是名字，点击时直接带上下标，不再需要回解字符串。
+        // 系统默认 3 种字体已直接平铺在字体选择网格首屏，左侧仅保留调用方显式传入的操作按钮。
         startSheetActions = buildList {
             startSheetAction?.let(::add)
-            val typefaces = systemTypefaces
-            val selectTypeface = onSelectSystemTypeface
-            if (typefaces != null && selectTypeface != null) {
-                add(
-                    SheetAction(
-                        icon = Icons.Default.TextFields,
-                        contentDescription = stringResource(R.string.select_font),
-                        menu = typefaces.mapIndexed { index, name ->
-                            SheetMenuAction(
-                                id = "$FontTypefaceIdPrefix$index",
-                                label = name,
-                                onClick = {
-                                    selectTypeface(index)
-                                    onDismissRequest()
-                                },
-                            )
-                        }.toImmutableList(),
-                    )
-                )
-            }
         }.toImmutableList(),
         // 系统文件选择器返回的 tree URI 在部分国产 ROM 上查不到内容，直接导入字体文件
         // 不依赖目录遍历，是唯一在所有设备上都可靠的入口。
@@ -144,6 +119,14 @@ fun FontSelectSheet(
             },
             emptyText = emptyText,
             reloadKey = reloadKey,
+            systemTypefaces = systemTypefaces,
+            selectedSystemTypeface = selectedSystemTypeface,
+            onSelectSystemTypeface = onSelectSystemTypeface?.let { selectTypeface ->
+                { index ->
+                    selectTypeface(index)
+                    onDismissRequest()
+                }
+            },
         )
     }
 }

@@ -59,6 +59,7 @@ class SourceLoginViewModel(
     private var loginInfo = mutableMapOf<String, String>()
     private var hasChanges = false
     private var submitted = false
+    private var lastVisitedWebUrl: String? = null
     private var jsExtensions: SourceLoginJsExtensions? = null
 
     fun onIntent(intent: SourceLoginIntent) {
@@ -77,10 +78,20 @@ class SourceLoginViewModel(
             is SourceLoginIntent.WebProgressChanged ->
                 _uiState.update { it.copy(webProgress = intent.progress) }
 
-            is SourceLoginIntent.WebPageStarted -> saveCookie(intent.url)
+            is SourceLoginIntent.WebPageStarted -> {
+                lastVisitedWebUrl = intent.url
+                saveCookie(intent.url)
+            }
             is SourceLoginIntent.WebPageFinished -> {
+                lastVisitedWebUrl = intent.url
                 saveCookie(intent.url)
                 if (_uiState.value.checkingCookie) _effects.tryEmit(SourceLoginEffect.Finish)
+            }
+
+            SourceLoginIntent.WebViewDisposed -> {
+                if (_uiState.value.mode == SourceLoginMode.Web) {
+                    (lastVisitedWebUrl ?: _uiState.value.webUrl)?.let(::saveCookie)
+                }
             }
 
             SourceLoginIntent.Confirm -> confirm()
@@ -145,8 +156,24 @@ class SourceLoginViewModel(
                         )
                     }
                 }
-                val loginUrl = loaded.loginUrl?.let {
-                    io.legado.app.utils.NetworkUtils.getAbsoluteURL(loaded.getKey(), it)
+                val loginUrl = loaded.loginUrl?.let { rawLoginUrl ->
+                    val evaluatedUrl = when {
+                        rawLoginUrl.startsWith("@js:") ->
+                            evaluate(rawLoginUrl.substring(4))?.trim().takeUnless { it.isNullOrEmpty() }
+                                ?: rawLoginUrl
+                        rawLoginUrl.startsWith("<js>") && rawLoginUrl.contains("</") ->
+                            evaluate(rawLoginUrl.substring(4, rawLoginUrl.lastIndexOf("<")))
+                                ?.trim()
+                                .takeUnless { it.isNullOrEmpty() }
+                                ?: rawLoginUrl
+                        else -> rawLoginUrl
+                    }
+                    io.legado.app.utils.NetworkUtils.getAbsoluteURL(loaded.getKey(), evaluatedUrl)
+                }
+                if (!loginUrl.isNullOrBlank()) {
+                    withContext(Dispatchers.Main) {
+                        io.legado.app.help.http.CookieManager.syncToWebView(loaded.getKey(), loginUrl)
+                    }
                 }
                 _uiState.update {
                     it.copy(
@@ -283,7 +310,8 @@ class SourceLoginViewModel(
 
     private fun confirm() {
         if (_uiState.value.mode == SourceLoginMode.Web) {
-            _uiState.value.webUrl?.let(::saveCookie)
+            (lastVisitedWebUrl ?: _uiState.value.webUrl)?.let(::saveCookie)
+            _uiState.value.webUrl?.takeIf { it != lastVisitedWebUrl }?.let(::saveCookie)
             val key = source?.getKey()
             if (!key.isNullOrBlank() && CookieStore.getCookie(key).isNotBlank()) {
                 _effects.tryEmit(SourceLoginEffect.ShowMessage(application.getString(R.string.success)))
@@ -323,7 +351,10 @@ class SourceLoginViewModel(
     }
 
     private fun finish(saveDraft: Boolean) {
-        if (saveDraft && hasChanges && !submitted) {
+        if (_uiState.value.mode == SourceLoginMode.Web) {
+            (lastVisitedWebUrl ?: _uiState.value.webUrl)?.let(::saveCookie)
+            _uiState.value.webUrl?.takeIf { it != lastVisitedWebUrl }?.let(::saveCookie)
+        } else if (saveDraft && hasChanges && !submitted) {
             source?.let { currentSource ->
                 if (loginInfo.isEmpty()) currentSource.removeLoginInfo()
                 else currentSource.putLoginInfo(GSON.toJson(loginInfo))
@@ -334,16 +365,20 @@ class SourceLoginViewModel(
 
     private fun saveCookie(url: String) {
         source?.let { currentSource ->
-            val cookieManager = CookieManager.getInstance()
+            val cookieManager = runCatching { CookieManager.getInstance() }.getOrNull() ?: return
             runCatching { cookieManager.flush() }
             val key = currentSource.getKey()
-            val keyCookie = cookieManager.getCookie(key).orEmpty()
-            val pageCookie = cookieManager.getCookie(url).orEmpty()
-            if (keyCookie.isNotBlank()) {
-                CookieStore.replaceCookie(key, keyCookie)
-            }
-            if (pageCookie.isNotBlank()) {
-                CookieStore.replaceCookie(key, pageCookie)
+            // 登录跳转可能经过第三方站点，禁止把其他站点的会话存入书源。
+            val domain = io.legado.app.utils.NetworkUtils.getSubDomainOrNull(key) ?: return
+            val candidateUrls = buildList {
+                add(key)
+                if (domain == io.legado.app.utils.NetworkUtils.getSubDomainOrNull(url)) add(url)
+            }.distinct()
+            for (candidate in candidateUrls) {
+                val ck = cookieManager.getCookie(candidate).orEmpty()
+                if (ck.isNotBlank()) {
+                    CookieStore.replaceCookie(key, ck)
+                }
             }
         }
     }

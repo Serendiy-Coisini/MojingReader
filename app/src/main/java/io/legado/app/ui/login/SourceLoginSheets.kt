@@ -316,11 +316,19 @@ private fun SourceLoginWebView(
     val currentIntent by rememberUpdatedState(onIntent)
     val currentOpenExternalUrl by rememberUpdatedState(onOpenExternalUrl)
     var webView by remember { mutableStateOf<WebView?>(null) }
+    val webLoadHeaders = remember(state.headers) {
+        state.headers.filterKeys { !it.equals("Cookie", ignoreCase = true) }
+    }
     Box(Modifier.fillMaxSize()) {
         VisibleWebViewCompose(
             modifier = Modifier.fillMaxSize(),
             onCreated = { createdWebView ->
                 createdWebView.apply {
+                    runCatching {
+                        val cm = android.webkit.CookieManager.getInstance()
+                        cm.setAcceptCookie(true)
+                        cm.setAcceptThirdPartyCookies(this, true)
+                    }
                     settings.apply {
                         mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                         domStorageEnabled = true
@@ -329,7 +337,13 @@ private fun SourceLoginWebView(
                         builtInZoomControls = true
                         javaScriptEnabled = true
                         displayZoomControls = false
-                        state.headers[AppConst.UA_NAME]?.let { userAgentString = it }
+                        val targetUrl = state.webUrl.orEmpty()
+                        val isMobilePage = targetUrl.contains("://m.") || targetUrl.contains("/page/m/")
+                        state.headers[AppConst.UA_NAME]?.let { ua ->
+                            if (!isMobilePage || ua.contains("Mobile", ignoreCase = true)) {
+                                userAgentString = ua
+                            }
+                        }
                     }
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -373,9 +387,15 @@ private fun SourceLoginWebView(
                             currentIntent(SourceLoginIntent.WebProgressChanged(progress))
                         }
                     }
-                    state.webUrl?.let { loadUrl(it, state.headers) }
+                    state.webUrl?.let { targetUrl ->
+                        io.legado.app.help.http.CookieManager.syncToWebView(targetUrl)
+                        loadUrl(targetUrl, webLoadHeaders)
+                    }
                     webView = this
                 }
+            },
+            onDestroyed = {
+                currentIntent(SourceLoginIntent.WebViewDisposed)
             },
         )
         if (state.webProgress in 0..99) {
@@ -388,7 +408,7 @@ private fun SourceLoginWebView(
         }
         LaunchedEffect(state.checkingCookie) {
             if (state.checkingCookie) {
-                state.webUrl?.let { webView?.loadUrl(it, state.headers) }
+                state.webUrl?.let { webView?.loadUrl(it, webLoadHeaders) }
             }
         }
     }

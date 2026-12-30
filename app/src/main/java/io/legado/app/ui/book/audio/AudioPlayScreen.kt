@@ -26,6 +26,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -55,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -107,6 +109,7 @@ import io.legado.app.ui.widget.components.player.PlayerTocPage
 import io.legado.app.ui.widget.components.player.playerBgModeLabel
 import io.legado.app.ui.widget.components.text.AppText
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import java.util.Locale
 import kotlin.math.abs
@@ -119,10 +122,17 @@ fun AudioPlayScreenContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scope = rememberCoroutineScope()
+    val hasTranscript = state.lyricLines.isNotEmpty()
     val horizontalPagerState = rememberPagerState(
         initialPage = 1,
-        pageCount = { if (state.lyricLines.isEmpty()) 2 else 3 },
+        pageCount = { if (hasTranscript) 3 else 2 },
     )
+    LaunchedEffect(hasTranscript) {
+        if (!hasTranscript && horizontalPagerState.currentPage > 1) {
+            horizontalPagerState.scrollToPage(1)
+        }
+    }
     TrackPlayerMorphCoverPage(horizontalPagerState)
     val pagerHazeState = remember { HazeState() }
     val hazeEnabled =
@@ -178,7 +188,30 @@ fun AudioPlayScreenContent(
                         contentDescription = stringResource(R.string.back),
                     )
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (hasTranscript) {
+                            val onTranscriptPage = horizontalPagerState.currentPage == 2
+                            SmallAnimatedButton(
+                                checked = onTranscriptPage,
+                                icon = Icons.AutoMirrored.Filled.Article,
+                                text = stringResource(R.string.audio_play_transcript),
+                                contentDescription = stringResource(R.string.audio_play_transcript),
+                                onCheckedChange = {
+                                    scope.launch {
+                                        horizontalPagerState.animateScrollToPage(
+                                            page = if (onTranscriptPage) 1 else 2,
+                                            animationSpec = tween(
+                                                durationMillis = 300,
+                                                easing = FastOutSlowInEasing,
+                                            ),
+                                        )
+                                    }
+                                },
+                            )
+                        }
                         if (state.canLogin) {
                             MediumPlainButton(
                                 onClick = { onIntent(AudioPlayIntent.Login) },
@@ -517,10 +550,17 @@ private fun AudioLyricPage(
     onIntent: (AudioPlayIntent) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val activeLine = state.lyricLines.indexOfLast { it.timestampMs <= state.position }
+    val hasTimedLines = remember(state.lyricLines) {
+        state.lyricLines.any { it.seekable }
+    }
+    val activeLine = if (hasTimedLines) {
+        state.lyricLines.indexOfLast { it.seekable && it.timestampMs <= state.position }
+    } else {
+        -1
+    }
 
-    LaunchedEffect(state.lyricLines, activeLine) {
-        if (activeLine !in state.lyricLines.indices) return@LaunchedEffect
+    LaunchedEffect(state.lyricLines, activeLine, hasTimedLines) {
+        if (!hasTimedLines || activeLine !in state.lyricLines.indices) return@LaunchedEffect
 
         snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
         val layoutInfo = listState.layoutInfo
@@ -562,19 +602,30 @@ private fun AudioLyricPage(
             key = { index, line -> "${line.timestampMs}:$index" },
             contentType = { _, _ -> "audio_lyric_line" },
         ) { index, line ->
-            val active = index == activeLine
+            val active = hasTimedLines && index == activeLine
+            val rowModifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .then(
+                    if (line.seekable) {
+                        Modifier.clickable { onIntent(AudioPlayIntent.SeekTo(line.timestampMs)) }
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(horizontal = 12.dp, vertical = if (hasTimedLines) 12.dp else 8.dp)
             AppText(
                 text = line.text,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { onIntent(AudioPlayIntent.SeekTo(line.timestampMs)) }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                style = LegadoTheme.typography.titleLargeEmphasized,
-                color = if (active) {
-                    LegadoTheme.colorScheme.onSurface
+                modifier = rowModifier,
+                style = if (hasTimedLines) {
+                    LegadoTheme.typography.titleLargeEmphasized
                 } else {
-                    LegadoTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    LegadoTheme.typography.bodyLarge
+                },
+                color = when {
+                    !hasTimedLines -> LegadoTheme.colorScheme.onSurface
+                    active -> LegadoTheme.colorScheme.onSurface
+                    else -> LegadoTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                 },
             )
         }

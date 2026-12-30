@@ -375,10 +375,21 @@ class AudioPlayViewModel(
 }
 
 private val lyricTimestampPattern = Regex("\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?]")
+private val htmlBlockTagPattern = Regex("(?i)<\\s*(?:br\\s*/?|/p|/div|/li|/tr|/h[1-6])\\s*>")
+private val htmlAnyTagPattern = Regex("<[^>]+>")
 
-private fun parseAudioLyrics(lyric: String?): kotlinx.collections.immutable.ImmutableList<AudioLyricLine> {
+internal fun parseAudioLyrics(lyric: String?): ImmutableList<AudioLyricLine> {
     if (lyric.isNullOrBlank()) return persistentListOf()
-    return lyric.lineSequence().flatMap { line ->
+    val trimmed = lyric.trim()
+
+    // 1. JSON 结构化逐句文稿（如喜马拉雅 AI 文稿 [{"start":464,"end":17568,"text":"..."}]）
+    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+        val jsonLines = parseJsonTranscript(trimmed)
+        if (jsonLines.isNotEmpty()) return jsonLines
+    }
+
+    // 2. 标准 LRC 时间轴歌词/文稿（[mm:ss.xx] 文本）
+    val lrcLines = trimmed.lineSequence().flatMap { line ->
         val matches = lyricTimestampPattern.findAll(line).toList()
         val text = line.substring(matches.lastOrNull()?.range?.last?.plus(1) ?: 0).trim()
         matches.asSequence().mapNotNull { match ->
@@ -392,8 +403,64 @@ private fun parseAudioLyrics(lyric: String?): kotlinx.collections.immutable.Immu
                     2 -> fraction.toInt() * 10
                     else -> fraction.take(3).toInt()
                 }
-                AudioLyricLine((minutes * 60 + seconds) * 1_000 + millis, it)
+                AudioLyricLine(
+                    timestampMs = (minutes * 60 + seconds) * 1_000 + millis,
+                    text = it,
+                    seekable = true,
+                )
             }
         }
     }.sortedBy(AudioLyricLine::timestampMs).toImmutableList()
+    if (lrcLines.isNotEmpty()) return lrcLines
+
+    // 3. 普通纯文本或富文本（HTML）章节文稿（无时间戳，按自然段展示）
+    return decodeHtmlOrPlainLines(trimmed)
+        .map { paragraph -> AudioLyricLine(timestampMs = -1, text = paragraph, seekable = false) }
+        .toImmutableList()
+}
+
+private fun parseJsonTranscript(json: String): ImmutableList<AudioLyricLine> = runCatching {
+    val array = com.google.gson.JsonParser.parseString(json)
+    if (!array.isJsonArray) return persistentListOf()
+    val items = array.asJsonArray.mapNotNull { elem ->
+        if (!elem.isJsonObject) return@mapNotNull null
+        val obj = elem.asJsonObject
+        val text = (obj.get("text")?.takeIf { !it.isJsonNull }?.asString
+            ?: obj.get("sentence")?.takeIf { !it.isJsonNull }?.asString
+            ?: obj.get("content")?.takeIf { !it.isJsonNull }?.asString)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: return@mapNotNull null
+        val startMs = (obj.get("start")?.takeIf { !it.isJsonNull }?.asLong
+            ?: obj.get("startTime")?.takeIf { !it.isJsonNull }?.asLong
+            ?: obj.get("timestampMs")?.takeIf { !it.isJsonNull }?.asLong)
+            ?.coerceIn(0L, Int.MAX_VALUE.toLong())
+            ?.toInt()
+            ?: -1
+        AudioLyricLine(timestampMs = startMs, text = text, seekable = startMs >= 0)
+    }
+    val hasTimed = items.any { it.seekable }
+    (if (hasTimed) items.sortedBy { if (it.seekable) it.timestampMs else Int.MAX_VALUE } else items)
+        .toImmutableList()
+}.getOrDefault(persistentListOf())
+
+private fun decodeHtmlOrPlainLines(raw: String): List<String> {
+    val normalized = raw
+        .replace(htmlBlockTagPattern, "\n")
+        .replace(htmlAnyTagPattern, "")
+        .replace("&nbsp;", " ")
+        .replace("&ldquo;", "“")
+        .replace("&rdquo;", "”")
+        .replace("&lsquo;", "‘")
+        .replace("&rsquo;", "’")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
+    return normalized
+        .lineSequence()
+        .map { it.trim().trim('　') }
+        .filter { it.isNotEmpty() }
+        .toList()
 }
