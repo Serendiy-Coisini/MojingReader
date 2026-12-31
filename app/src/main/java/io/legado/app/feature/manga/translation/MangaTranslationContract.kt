@@ -1,6 +1,7 @@
 package io.legado.app.feature.manga.translation
 
 import androidx.compose.runtime.Stable
+import io.legado.app.domain.model.manga.MangaVisionModelState
 import io.legado.app.domain.model.manga.MangaCloudOcrConfig
 import io.legado.app.domain.model.manga.MangaCloudOcrProvider
 import io.legado.app.domain.model.manga.MangaInpaintEngine
@@ -49,6 +50,9 @@ data class MangaTranslationUiState(
     val currentPageKey: String? = null,
     val chapterPages: Int = 0,
     val chapterPageKeys: ImmutableList<String> = persistentListOf(),
+    val mlKit: MangaVisionModelState? = null,
+    val runtime: MangaVisionModelState? = null,
+    val detector: MangaVisionModelState? = null,
     val ocrModels: ImmutableMap<MangaLocalOcrEngine, MangaOcrModelState> = persistentMapOf(),
     val ocrOperation: MangaLocalOcrEngine? = null,
     val inpaintModels: ImmutableMap<MangaInpaintEngine, MangaInpaintModelState> = persistentMapOf(),
@@ -63,7 +67,12 @@ data class MangaTranslationUiState(
     val currentPageCanRecompose: Boolean get() = images[currentPageKey]?.canRecompose == true
 }
 
+enum class MangaComponent { ONNX, ML_KIT, DETECTOR }
+
+enum class MangaComponentAction { DOWNLOAD, PAUSE, DELETE }
+
 sealed interface MangaTranslationIntent {
+    data class ManageComponent(val component: MangaComponent, val action: MangaComponentAction) : MangaTranslationIntent
     data object BindGlobal : MangaTranslationIntent
     data class SetUseGlobalSettings(val enabled: Boolean) : MangaTranslationIntent
     data class Bind(val bookUrl: String, val pages: List<MangaTranslationPage>, val currentKey: String?, val active: Boolean,

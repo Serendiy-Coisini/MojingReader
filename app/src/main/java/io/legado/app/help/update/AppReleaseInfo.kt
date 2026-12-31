@@ -24,21 +24,12 @@ enum class AppVariant {
 
 }
 
-/**
- * 同一 Release 并存 core 基础包与 comic 漫画增强版，它们的 ABI、versionCode 完全相同。
- * 更新只能挑自己这一份，否则 core 会被"升级"成 60+ MB 的 comic，comic 会被降级丢失本地引擎。
- *
- * [tag] 必须与发布资产名一致。comic 之前的产品标记是 `full`，改名后旧标记不再匹配：
- * 停在旧 full 版的用户需要手动下载一次 comic 包，之后应用内更新恢复。
- */
+/** 旧产品标记仅用于历史附件识别。统一版只接受无产品标记的安装包。 */
 enum class AppProduct(val tag: String) {
-    CORE("core"),
-    COMIC("comic");
+    CORE("core"), COMIC("comic"), UNIFIED("unified");
 
     companion object {
-        /** 资产名里的产品标记形如 `legado-<version>-core-arm64-v8a.apk`。 */
-        val current: AppProduct
-            get() = if (io.legado.app.BuildConfig.MANGA_LOCAL_ENGINE) COMIC else CORE
+        val current = UNIFIED
     }
 }
 
@@ -79,7 +70,10 @@ internal fun selectCompatibleAssets(
     supportedAbis: List<String>,
     product: AppProduct? = null
 ): List<Asset> {
-    val validAssets = assets.filter { it.isValid }
+    val validAssets = assets.filter { asset ->
+        asset.isValid && (product != AppProduct.UNIFIED ||
+            asset.name.matches(Regex("""MojingReader-[0-9]+(?:[.][0-9]+){1,2}-(arm64-v8a|armeabi-v7a|x86_64|x86|universal)[.]apk""", RegexOption.IGNORE_CASE)))
+    }
 
     supportedAbis.forEach { supportedAbi ->
         val matchingAssets = validAssets.filter { asset ->

@@ -15,3 +15,9 @@ interface MangaVisionModelGateway {
     suspend fun download()
     suspend fun delete()
 }
+
+/** Only builds with separately downloadable native libraries expose these controls. */
+interface MangaComponentGateway : MangaVisionModelGateway {
+    val mlKit: MangaVisionModelGateway
+    val runtime: MangaVisionModelGateway
+}

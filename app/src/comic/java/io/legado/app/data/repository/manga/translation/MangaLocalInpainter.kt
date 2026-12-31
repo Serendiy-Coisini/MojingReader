@@ -23,14 +23,23 @@ internal class MangaLocalInpainter(private val context: Context, private val mod
     private var session: OrtSession? = null
     private var activeEngine: MangaInpaintEngine? = null
 
-    suspend fun requireReady(engine: MangaInpaintEngine) = useModel(engine) { Unit }
+    // Never pass OrtSession through a function type. R8 can merge its synthetic
+    // lambda into the host loader, which resolves a different OrtSession class.
+    private class Repair(val bitmap: Bitmap, val mask: BooleanArray)
 
-    private suspend fun <T> useModel(engine: MangaInpaintEngine, block: (OrtSession) -> T): T = lock.withLock {
+    suspend fun requireReady(engine: MangaInpaintEngine) {
+        useModel(engine, null)
+    }
+
+    private suspend fun useModel(engine: MangaInpaintEngine, repair: Repair?): IntArray? = lock.withLock {
         require(engine.downloadable)
         release?.cancel()
         try {
             models.withInstalled(engine) { file ->
-                val result = withContext(NonCancellable + Dispatchers.Default) { block(open(engine, file)) }
+                val result = withContext(NonCancellable + Dispatchers.Default) {
+                    val active = open(engine, file)
+                    if (repair == null) null else infer(repair.bitmap, repair.mask, engine, active)
+                }
                 currentCoroutineContext().ensureActive()
                 result
             }
@@ -59,7 +68,7 @@ internal class MangaLocalInpainter(private val context: Context, private val mod
     suspend fun erase(bitmap: Bitmap, mask: BooleanArray, engine: MangaInpaintEngine) {
         require(bitmap.isMutable && mask.size == bitmap.width * bitmap.height && mask.size <= 4 * 1024 * 1024)
         if (mask.none { it }) return
-        val repaired = useModel(engine) { session -> infer(bitmap, mask, engine, session) }
+        val repaired = checkNotNull(useModel(engine, Repair(bitmap, mask)))
         // Cancellation is observed before changing caller pixels.
         currentCoroutineContext().ensureActive()
         bitmap.setPixels(repaired, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)

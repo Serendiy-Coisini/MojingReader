@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: '发布两个正式安装包至 GitHub Releases'
+        description: '发布统一 ARM64 安装包至 GitHub Releases'
         type: boolean
         required: true
         default: false
@@ -23,13 +23,6 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        product: [appCore, appComic]
-    env:
-      PRODUCT: ${{ matrix.product }}
-      PRODUCT_TAG: "${{ matrix.product == 'appComic' && 'comic' || 'core' }}"
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -112,8 +105,7 @@ jobs:
       - name: Build Signed Release APK
         run: |
           chmod +x gradlew
-          PRODUCT_CAP=$(echo "$PRODUCT" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')
-          bash scripts/run-gradle-with-retry.sh ./gradlew assemble${PRODUCT_CAP}Release -PSIGN_WITH_DEBUG_KEY=true --no-daemon --no-configuration-cache
+          bash scripts/run-gradle-with-retry.sh ./gradlew assembleAppRelease -PSIGN_WITH_DEBUG_KEY=true --no-daemon --no-configuration-cache
         env:
           COMMIT_NUMBER: ${{ github.run_number }}
           APP_VERSION_NAME: ${{ steps.ver.outputs.version }}
@@ -121,7 +113,7 @@ jobs:
       - name: Losslessly Optimize APK Size, Preserve UTF-8 Assets, Align
         run: |
           set -euo pipefail
-          APK_PATH="$GITHUB_WORKSPACE/app/build/outputs/apk/${{ env.PRODUCT }}/release"
+          APK_PATH="$GITHUB_WORKSPACE/app/build/outputs/apk/app/release"
           OUT_DIR="$GITHUB_WORKSPACE/release-apks"
           PREFIX="${{ steps.ver.outputs.apk_prefix }}"
           mkdir -p "$OUT_DIR"
@@ -167,7 +159,7 @@ jobs:
               print("Verified UTF-8 assets intact:", 'assets/bg/烟雨青墨.jpg')
           PY
 
-          FINAL_ARM64="$OUT_DIR/${PREFIX}-${PRODUCT_TAG}-arm64-v8a.apk"
+          FINAL_ARM64="$OUT_DIR/${PREFIX}-arm64-v8a.apk"
           "$ZIPALIGN" -p -f 4 "$OUT_DIR/raw-opt.apk" "$FINAL_ARM64"
           rm -f "$OUT_DIR/raw-opt.apk"
 
@@ -191,7 +183,7 @@ jobs:
           printf '%s' "${KEYSTORE_BASE64:?Missing signing key}" | base64 --decode > "$key"
           unset KEYSTORE_BASE64
           OUT_DIR="$GITHUB_WORKSPACE/release-apks"
-          FINAL_ARM64="$OUT_DIR/${{ steps.ver.outputs.apk_prefix }}-${PRODUCT_TAG}-arm64-v8a.apk"
+          FINAL_ARM64="$OUT_DIR/${{ steps.ver.outputs.apk_prefix }}-arm64-v8a.apk"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           APKSIGNER="$tools/apksigner"
           "$APKSIGNER" sign \
@@ -211,7 +203,7 @@ jobs:
           SIZE_BYTES=$(stat -c%s "$FINAL_ARM64")
           echo "Final signed arm64-v8a APK size: $SIZE_BYTES bytes ($(awk "BEGIN {printf \"%.2f MiB / %.2f MB\", $SIZE_BYTES/1048576, $SIZE_BYTES/1000000}"))"
           ls -lh "$OUT_DIR"
-          if [[ "$PRODUCT_TAG" == core && "$SIZE_BYTES" -ge 26214400 ]]; then
+          if [[ "$SIZE_BYTES" -ge 26214400 ]]; then
             echo "ERROR: APK size ($SIZE_BYTES bytes) exceeds 25 MiB!"
             exit 1
           fi
@@ -219,14 +211,14 @@ jobs:
       - name: Upload Signed arm64-v8a APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.ver.outputs.apk_prefix }}-${{ env.PRODUCT_TAG }}-arm64-v8a
+          name: ${{ steps.ver.outputs.apk_prefix }}-arm64-v8a
           path: release-apks/*arm64-v8a.apk
 
       - name: Upload R8 mapping
         uses: actions/upload-artifact@v4
         with:
-          name: mapping-${{ env.PRODUCT_TAG }}
-          path: app/build/outputs/mapping/${{ env.PRODUCT }}Release/mapping.txt
+          name: mapping-unified
+          path: app/build/outputs/mapping/appRelease/mapping.txt
           if-no-files-found: error
 
   publish:
@@ -242,28 +234,24 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-      - name: Check both products and publish together
+      - name: Check unified package before publishing
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           mkdir dist
-          for product in core comic; do
-            cp artifacts/MojingReader-*-"$product"-arm64-v8a/*.apk dist/
-            cp "artifacts/mapping-$product/mapping.txt" "dist/mapping-$product.txt"
-            apk=$(echo dist/*-"$product"-arm64-v8a.apk)
-            digest=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^.* certificate SHA-256 digest: //p' | sort -u)
-            test "$digest" = "$(printf '%s\n' "$RELEASE_SHA256" "$ROTATED_SHA256" | sort -u)"
-            info=$("$tools/aapt" dump badging "$apk" | sed -n '1p')
-            echo "$info"
-            [[ "$info" == *"name='io.legato.kazusa'"* ]]
-            [[ "$info" == *"versionCode='$((10011 + GITHUB_RUN_NUMBER))'"* ]]
-            version=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<< "$info")
-            [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
-            test "$apk" = "dist/MojingReader-$version-$product-arm64-v8a.apk"
-            test "${expected:-$version}" = "$version"
-            expected=$version
-          done
+          cp artifacts/MojingReader-*-arm64-v8a/*.apk dist/
+          cp artifacts/mapping-unified/mapping.txt dist/mapping-unified.txt
+          apk=$(echo dist/*-arm64-v8a.apk)
+          digest=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^.* certificate SHA-256 digest: //p' | sort -u)
+          test "$digest" = "$(printf '%s\n' "$RELEASE_SHA256" "$ROTATED_SHA256" | sort -u)"
+          info=$("$tools/aapt" dump badging "$apk" | sed -n '1p')
+          echo "$info"
+          [[ "$info" == *"name='io.legato.kazusa'"* ]]
+          [[ "$info" == *"versionCode='$((10012 + GITHUB_RUN_NUMBER))'"* ]]
+          version=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<< "$info")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          test "$apk" = "dist/MojingReader-$version-arm64-v8a.apk"
           git log -1 --format=%B > notes.md
           gh release create "v$version" dist/* --target "$GITHUB_SHA" --title "$version" --notes-file notes.md

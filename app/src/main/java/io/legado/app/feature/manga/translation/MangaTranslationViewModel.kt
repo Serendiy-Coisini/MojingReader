@@ -1,5 +1,7 @@
 package io.legado.app.feature.manga.translation
 
+import io.legado.app.domain.gateway.MangaComponentGateway
+import io.legado.app.domain.gateway.MangaVisionModelGateway
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.domain.gateway.AiProfileGateway
@@ -34,7 +36,10 @@ class MangaTranslationViewModel(
     private val ocrModels: MangaOcrModelGateway,
     private val cloudOcr: MangaCloudOcrGateway,
     private val inpaintModels: MangaInpaintModelGateway,
+    vision: MangaVisionModelGateway? = null,
 ) : ViewModel() {
+    private val components = vision as? MangaComponentGateway
+    private val componentJobs = mutableMapOf<MangaComponent, Job>()
     private val _state = MutableStateFlow(MangaTranslationUiState())
     val uiState = _state.asStateFlow()
     private var bookUrl = ""
@@ -66,6 +71,20 @@ class MangaTranslationViewModel(
     }
 
     init {
+        components?.let { gateway ->
+            viewModelScope.launch {
+                combine(gateway.runtime.state, gateway.state) { runtime, detector -> runtime to detector }
+                    .collect { (runtime, detector) ->
+                        _state.update { it.copy(runtime = runtime, detector = detector) }
+                    }
+            }
+            viewModelScope.launch {
+                gateway.mlKit.state.collect { model -> _state.update { it.copy(mlKit = model) } }
+            }
+            viewModelScope.launch { attempt { gateway.mlKit.refresh() } }
+            viewModelScope.launch { attempt { gateway.runtime.refresh() } }
+            viewModelScope.launch { attempt { gateway.refresh() } }
+        }
         viewModelScope.launch { inpaintModels.state.collect { status -> _state.update { it.copy(inpaintModels = status.toImmutableMap()) } } }
         viewModelScope.launch { attempt { inpaintModels.refresh() } }
         viewModelScope.launch { ocrModels.state.collect { status -> _state.update { it.copy(ocrModels = status.toImmutableMap()) } } }
@@ -86,6 +105,26 @@ class MangaTranslationViewModel(
 
     fun onIntent(intent: MangaTranslationIntent) {
         when (intent) {
+            is MangaTranslationIntent.ManageComponent -> {
+                val gateway = components ?: return
+                val model = when (intent.component) {
+                    MangaComponent.ONNX -> gateway.runtime
+                    MangaComponent.ML_KIT -> gateway.mlKit
+                    MangaComponent.DETECTOR -> gateway
+                }
+                val job = componentJobs[intent.component]
+                if (intent.action == MangaComponentAction.PAUSE) job?.cancel()
+                else if (job == null || job.isCompleted) {
+                    _state.update { it.copy(error = null) }
+                    if (intent.action == MangaComponentAction.DELETE) stop()
+                    componentJobs[intent.component] = viewModelScope.launch {
+                        attempt {
+                            if (intent.action == MangaComponentAction.DELETE) model.delete()
+                            else model.download()
+                        }
+                    }
+                }
+            }
             MangaTranslationIntent.BindGlobal -> bindGlobal()
             is MangaTranslationIntent.SetUseGlobalSettings -> if (!_state.value.globalMode) {
                 stop()
@@ -218,7 +257,7 @@ class MangaTranslationViewModel(
         stop(); settingsJob?.cancel(); cloudConfigJob?.cancel(); cloudSaveJob?.cancel(); cloudBaseline = null
         bookUrl = ""; pages = emptyList(); currentKey = null; active = false
         loadedPages.clear(); observedPages.clear(); checkedPages.clear(); failedAutomatic.clear()
-        _state.update { MangaTranslationUiState(globalMode = true, models = it.models, ocrModels = it.ocrModels,
+        _state.update { MangaTranslationUiState(globalMode = true, mlKit = it.mlKit, runtime = it.runtime, detector = it.detector, models = it.models, ocrModels = it.ocrModels,
             ocrOperation = it.ocrOperation, inpaintModels = it.inpaintModels, inpaintOperation = it.inpaintOperation) }
         settingsJob = viewModelScope.launch { attempt {
             gateway.globalSettings().collect { global ->
@@ -236,7 +275,7 @@ class MangaTranslationViewModel(
             stop(); settingsJob?.cancel(); cloudConfigJob?.cancel(); cloudSaveJob?.cancel(); cloudBaseline = null; failedAutomatic.clear()
             loadedPages.clear(); observedPages.clear(); checkedPages.clear(); automaticPaused = false; permissionBlocked = false
             bookUrl = intent.bookUrl
-            _state.update { MangaTranslationUiState(models = it.models, ocrModels = it.ocrModels, ocrOperation = it.ocrOperation,
+            _state.update { MangaTranslationUiState(mlKit = it.mlKit, runtime = it.runtime, detector = it.detector, models = it.models, ocrModels = it.ocrModels, ocrOperation = it.ocrOperation,
                 inpaintModels = it.inpaintModels, inpaintOperation = it.inpaintOperation) }
         }
         val available = (intent.sourcePages + intent.loadedPages).filter { it.bookUrl == bookUrl }.distinctBy { it.key }

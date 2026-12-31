@@ -70,6 +70,10 @@ if (buildLocalWeb) {
     tasks.named("preBuild") { dependsOn(prepareAssets) }
 }
 
+// A single product. Local fixtures are available only in an explicitly selected debug build.
+val localFixtures = providers.gradleProperty("mangaComponentLab").orNull == "true"
+if (localFixtures) androidComponents.beforeVariants { it.enable = it.buildType == "debug" }
+
 android {
     // Compose 1.13.0-beta01 要求 compileSdk >= 37.1；Miuix 0.9.5-beta01 的 AAR 元数据进一步要求 37.2
     // （android-37.0/37.1 会被 checkAarMetadata 拒绝）。
@@ -94,9 +98,9 @@ android {
 
     defaultConfig {
         applicationId = "io.legato.kazusa"
-        minSdk = 26
+        minSdk = 30
         targetSdk = 37
-        versionCode = System.getenv("COMMIT_NUMBER")?.toInt()?.let { 10011 + it } ?: 10012
+        versionCode = System.getenv("COMMIT_NUMBER")?.toInt()?.let { 10012 + it.coerceAtLeast(1) } ?: 10013
         versionName = System.getenv("APP_VERSION_NAME") ?: projectVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -172,24 +176,14 @@ android {
         }
     }
 
-    // 维度顺序决定变体名：appCoreDebug / appComicDebug。
-    flavorDimensions += listOf("mode", "engine")
+    flavorDimensions += "mode"
     productFlavors {
         create("app") {
             dimension = "mode"
             manifestPlaceholders["APP_CHANNEL_VALUE"] = "app"
-        }
-        // 基础产品：不含本地推理运行时与内置模型；云端 OCR、AI 识图/翻译保持可用。
-        create("core") {
-            dimension = "engine"
-            buildConfigField("boolean", "MANGA_LOCAL_ENGINE", "false")
-        }
-        // 漫画增强版：内置 ML Kit、ONNX Runtime、气泡模型和本地引擎装配。
-        // 产品标记与变体名统一用 comic，不再叫 full——它相对 core 多的就是漫画本地翻译能力。
-        create("comic") {
-            dimension = "engine"
+            buildConfigField("boolean", "MANGA_PUBLIC_COMPONENTS", (!localFixtures).toString())
             buildConfigField("boolean", "MANGA_LOCAL_ENGINE", "true")
-            proguardFile("proguard-manga-engine.pro")
+            proguardFiles("proguard-component-lab.pro", "proguard-manga-engine.pro")
         }
     }
 
@@ -204,8 +198,11 @@ android {
     }
 
     packaging {
+        // Keep DEX compressed in standalone APKs after raising minSdk to 30.
+        dex.useLegacyPackaging = true
         jniLibs {
             useLegacyPackaging = true
+            excludes += setOf("**/libonnxruntime*.so", "**/libmlkit_google_ocr_pipeline.so")
         }
         resources {
             excludes += listOf(
@@ -217,6 +214,12 @@ android {
     }
 
     sourceSets {
+        getByName("app").apply {
+            kotlin.directories.add(file("src/comic/java").absolutePath)
+            res.directories.add(file("src/componentLab/res").absolutePath)
+        }
+        getByName("test").kotlin.directories.add(file("src/testComic/java").absolutePath)
+        getByName("androidTest").kotlin.directories.add(file("src/androidTestComic/java").absolutePath)
         if (buildLocalWeb) {
             getByName("main").assets.directories.apply {
                 clear()
@@ -372,12 +375,11 @@ dependencies {
     implementation(libs.accompanist.webview)
     implementation(libs.kotlinx.coroutines.android)
     // Bundled recognizers work without Google Play Services or first-use downloads.
-    // 仅 comic（漫画增强版）内置；core 用 UnavailableMangaLocalEngine 装配，依赖图里不得出现这些库。
-    "comicImplementation"(libs.onnxruntime.android)
-    "comicImplementation"("com.google.mlkit:text-recognition:${libs.versions.mlkitText.get()}")
-    "comicImplementation"("com.google.mlkit:text-recognition-japanese:${libs.versions.mlkitText.get()}")
-    "comicImplementation"("com.google.mlkit:text-recognition-chinese:${libs.versions.mlkitText.get()}")
-    "comicImplementation"("com.google.mlkit:text-recognition-korean:${libs.versions.mlkitText.get()}")
+    implementation(libs.onnxruntime.android)
+    implementation("com.google.mlkit:text-recognition:${libs.versions.mlkitText.get()}")
+    implementation("com.google.mlkit:text-recognition-japanese:${libs.versions.mlkitText.get()}")
+    implementation("com.google.mlkit:text-recognition-chinese:${libs.versions.mlkitText.get()}")
+    implementation("com.google.mlkit:text-recognition-korean:${libs.versions.mlkitText.get()}")
     implementation(libs.kotlinx.datetime)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)

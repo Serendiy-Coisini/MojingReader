@@ -9,4 +9,5 @@ data class MangaVisionModelState(
     val downloadedBytes: Long = 0,
     val totalBytes: Long = 0,
     val error: String? = null,
+    val needsUpdate: Boolean = false,
 )

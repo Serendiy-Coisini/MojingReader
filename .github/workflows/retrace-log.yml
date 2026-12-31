@@ -14,13 +14,14 @@ on:
         type: string
 
       product:
-        description: "日志来自哪个产品：core 基础版 / comic 漫画增强版，两者的 mapping 不同"
+        description: "统一版选择 unified，历史双包按原产品选择"
         required: true
         type: choice
         options:
+          - unified
           - core
           - comic
-        default: core
+        default: unified
 
 permissions:
   contents: read

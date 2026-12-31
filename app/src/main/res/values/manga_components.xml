@@ -1,0 +1,22 @@
+<resources>
+    <string name="manga_runtime_native_required">当前设备正在转译 ARM 安装包，无法运行本地推理。请改用通用包（universal）。</string>
+    <string name="manga_components_title">本地翻译组件</string>
+    <string name="manga_runtime_name">ONNX 推理引擎 1.28.0</string>
+    <string name="manga_runtime_hint">PaddleOCR、模型擦字和气泡检测共用。删除后停止使用，退出进程后释放内存。</string>
+    <string name="manga_runtime_needed">请先在漫画翻译设置中下载 ONNX 推理引擎</string>
+    <string name="manga_mlkit_name">ML Kit 文字识别</string>
+    <string name="manga_mlkit_hint">中、日、韩、英文识别和辅助文字定位。语言模型已内置，可单独下载引擎，无需 ONNX。</string>
+    <string name="manga_mlkit_needed">请在本地翻译组件中下载 ML Kit 引擎，或检查当前设备兼容性</string>
+    <string name="manga_detector_name">气泡检测模型</string>
+    <string name="manga_detector_hint">需要 ONNX 引擎。未下载时按文字块分组。</string>
+    <string name="manga_component_pause">暂停</string>
+    <string name="manga_component_resume">继续下载</string>
+    <string name="manga_component_retry">重试</string>
+    <string name="manga_component_remove">删除%1$s？</string>
+    <string name="manga_component_remove_hint">删除本机文件后需要重新下载。书架、设置和已生成的译图会保留。</string>
+    <string name="manga_component_models">管理识别和擦字模型</string>
+    <string name="manga_component_select">选择模型，不更改翻译设置</string>
+    <string name="manga_component_update">更新或修复</string>
+    <string name="manga_runtime_storage">可用存储空间不足，请释放空间后重试。</string>
+    <string name="manga_component_download">下载组件</string>
+</resources>

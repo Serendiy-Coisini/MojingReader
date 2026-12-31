@@ -23,7 +23,7 @@ internal data class MangaInpaintModelFile(val url: String, val bytes: Long, val 
 internal object MangaInpaintModelCatalog {
     val files = mapOf(
         MangaInpaintEngine.MI_GAN to MangaInpaintModelFile(
-            "https://huggingface.co/andraniksargsyan/migan/resolve/406830d0fa60666da0071c342ad2fbc8f30c5c64/migan_pipeline_v2.onnx",
+            "https://huggingface.co/andraniksargsyan/migan/resolve/1538c135034b8cfe7a8472f34d09c8a5a45b17a7/migan_pipeline_v2.onnx",
             28_079_181, "6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b"),
         MangaInpaintEngine.LAMA to MangaInpaintModelFile(
             "https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx",

@@ -9,7 +9,7 @@ verified by fixed byte count and SHA-256, and stored in private no-backup storag
 - Project: https://github.com/Picsart-AI-Research/MI-GAN
 - Weights license: MIT, copyright 2024 Picsart AI Research; see MI-GAN-LICENSE.txt.
 - ONNX pipeline: https://huggingface.co/andraniksargsyan/migan
-- Revision: 406830d0fa60666da0071c342ad2fbc8f30c5c64
+- Revision: 1538c135034b8cfe7a8472f34d09c8a5a45b17a7
 - File: migan_pipeline_v2.onnx (28,079,181 bytes).
 - SHA-256: 6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b
 

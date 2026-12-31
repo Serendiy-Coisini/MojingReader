@@ -154,8 +154,19 @@ private val mangaModelClient by lazy {
 }
 
 /** Shared by OCR weights and the vision detector, so both use one download/verify pipeline. */
-internal suspend fun downloadMangaOcrFile(spec: MangaOcrModelFile, target: File, progress: (Long) -> Unit) = coroutineScope {
-    val call = mangaModelClient.newCall(Request.Builder().url(spec.url).build())
+internal suspend fun downloadMangaOcrFile(spec: MangaOcrModelFile, target: File, progress: (Long) -> Unit) =
+    downloadMangaOcrFile(spec, target, progress, resume = false)
+
+internal suspend fun downloadMangaOcrFile(
+    spec: MangaOcrModelFile, target: File, progress: (Long) -> Unit, resume: Boolean, archiveOffset: Long? = null,
+) = coroutineScope {
+    val start = if (resume) target.length() else 0L
+    val request = Request.Builder().url(spec.url)
+    if (archiveOffset != null) {
+        request.header("Accept-Encoding", "identity")
+        request.header("Range", "bytes=${archiveOffset + start}-${archiveOffset + spec.bytes - 1}")
+    } else if (start > 0) request.header("Range", "bytes=$start-")
+    val call = mangaModelClient.newCall(request.build())
     // Cancel socket I/O immediately even while blocked in a synchronous read on Dispatchers.IO.
     val watcher = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
         try { awaitCancellation() } finally { call.cancel() }
@@ -163,9 +174,16 @@ internal suspend fun downloadMangaOcrFile(spec: MangaOcrModelFile, target: File,
     try {
         call.execute().use { response ->
             check(response.isSuccessful) { "OCR model download: HTTP ${response.code}" }
-            response.body.byteStream().use { input -> target.outputStream().buffered().use { out ->
+            val append = response.code == 206
+            if (archiveOffset != null) {
+                val expected = "bytes ${archiveOffset + start}-${archiveOffset + spec.bytes - 1}/"
+                check(append && response.header("Content-Range")?.startsWith(expected) == true) {
+                    "Invalid ONNX Runtime archive range"
+                }
+            } else if (append) check(response.header("Content-Range")?.startsWith("bytes $start-") == true)
+            response.body.byteStream().use { input -> java.io.FileOutputStream(target, append).buffered().use { out ->
                 val buffer = ByteArray(64 * 1024)
-                var count = 0L
+                var count = if (append) start else 0L
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     val n = input.read(buffer)

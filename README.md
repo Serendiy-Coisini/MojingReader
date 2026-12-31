@@ -12,20 +12,20 @@
 
 ## 安装与更新
 
-Android 8.0 及以上的 arm64 设备可选 core 基础版或 comic 漫画增强版。两者共用应用 ID，安装时会互相覆盖。升级前建议先将书架和阅读进度备份到应用外。
+从 0.2 起支持 Android 11 及以上，原 core 和 comic 用户使用同一个 ARM64 安装包覆盖升级。漫画翻译设置中的「本地翻译组件」可按需下载 ML Kit、ONNX 推理引擎及模型。升级前建议先将书架和阅读进度备份到应用外。
 
 墨境从 0.1 开始独立发布，承接原项目 3.4.1。保留原应用 ID 和签名轮换记录，Android 13 起使用新签名，更早系统继续使用原签名。
 
 ## 开发
 
-使用 JDK 21 和 Android SDK 37，克隆时加上 --recurse-submodules。执行以下命令准备界面依赖并构建基础版。
+使用 JDK 21 和 Android SDK 37，克隆时加上 --recurse-submodules。执行以下命令准备界面依赖并构建统一版。
 
 ~~~sh
 python scripts/prepare-ui-forks.py
-./gradlew :app:assembleAppCoreDebug
+./gradlew :app:assembleAppDebug
 ~~~
 
-在 app/version.properties 设置版本号，通过 Actions 中的 Mojing Reader APK 同时构建两个版本。勾选 publish 后，工作流会检查版本和签名并发布 APK 与对应的 R8 映射文件。私钥和密码仅通过 Actions Secrets 提供。
+在 app/version.properties 设置版本号，通过 Actions 中的 Mojing Reader APK 构建统一版。勾选 publish 后，工作流会检查版本和签名并发布 APK 与对应的 R8 映射文件。私钥和密码仅通过 Actions Secrets 提供。
 
 ## 来源与许可
 

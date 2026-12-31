@@ -67,6 +67,25 @@ internal fun MangaTranslationOptions(
         onDismissRequest = { relationHelp = false }
     )
     Column(Modifier.fillMaxWidth()) {
+        if (state.runtime != null && state.detector != null) {
+            MangaOptionGroup(title = stringResource(R.string.manga_components_title), tiny = tiny) {
+                state.mlKit?.let { MangaComponentControls(MangaComponent.ML_KIT, it, onIntent) }
+                MangaComponentControls(MangaComponent.ONNX, state.runtime, onIntent)
+                MangaComponentControls(MangaComponent.DETECTOR, state.detector, onIntent)
+                // Browsing installed weights must never alter the book's translation settings.
+                val ocr = MangaLocalOcrEngine.entries.filter { it.downloadable }
+                val inpaint = MangaInpaintEngine.entries.filter { it.downloadable }
+                var selected by rememberSaveable { mutableStateOf("") }
+                MangaOptionDropdown(
+                    stringResource(R.string.manga_component_models), selected,
+                    arrayOf(stringResource(R.string.manga_component_select)) +
+                        ocr.map { mangaOcrEngineName(it) } + inpaint.map { mangaInpaintEngineName(it) },
+                    arrayOf("") + ocr.map { it.name } + inpaint.map { it.name },
+                ) { selected = it }
+                ocr.firstOrNull { it.name == selected }?.let { MangaOcrModelControls(it, state, onIntent) }
+                inpaint.firstOrNull { it.name == selected }?.let { MangaInpaintModelControls(it, state, onIntent) }
+            }
+        }
         MangaOptionGroup(title = stringResource(R.string.manga_translation_recognition), tiny = tiny) {
             InfoNote(
                 text = stringResource(R.string.manga_translation_recognition_hint),

@@ -8,7 +8,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,16 +20,25 @@ import java.security.MessageDigest
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [35])
 class MangaVisionModelRepositoryTest {
-    @Test fun `full keeps the bundled detector usable without network`() = runBlocking {
+    private fun copyLegacyDetector(root: File) {
+        val name = MangaVisionModelCatalog.MODEL
+        val source = File("src/comic/assets/manga-vision", name)
+        source.copyTo(File(root, name))
+    }
+
+    @Test fun `unified version reuses an upgraded comic detector without network`() = runBlocking {
         val root = Files.createTempDirectory("manga-vision-bundled").toFile()
         try {
             var downloads = 0
             val repo = MangaVisionModelRepository(RuntimeEnvironment.getApplication(), root) { _, target, _ ->
                 downloads++
-                target.writeText("network weight must not be used in full")
+                target.writeText("existing detector should not be replaced")
             }
             repo.refresh()
-            assumeTrue("full 未内置气泡权重时跳过", repo.state.value.phase == MangaOcrModelPhase.READY)
+            assertEquals(MangaOcrModelPhase.MISSING, repo.state.value.phase)
+            copyLegacyDetector(root)
+            repo.refresh()
+            assertEquals(MangaOcrModelPhase.READY, repo.state.value.phase)
             assertEquals(0, downloads)
             val model = repo.requireModel()
             assertEquals(MangaVisionModelCatalog.BYTES, model.length())
@@ -78,13 +86,17 @@ class MangaVisionModelRepositoryTest {
         } finally { root.deleteRecursively() }
     }
 
-    @Test fun `deleting the weight reports missing until the bundled copy is restored`() = runBlocking {
+    @Test fun `deleting the legacy detector does not silently restore it`() = runBlocking {
         val root = Files.createTempDirectory("manga-vision-delete").toFile()
         try {
             val repo = MangaVisionModelRepository(RuntimeEnvironment.getApplication(), root)
             repo.refresh()
-            assumeTrue("full 未内置气泡权重时跳过", repo.state.value.phase == MangaOcrModelPhase.READY)
+            assertEquals(MangaOcrModelPhase.MISSING, repo.state.value.phase)
+            copyLegacyDetector(root)
+            repo.refresh()
+            assertEquals(MangaOcrModelPhase.READY, repo.state.value.phase)
             repo.delete()
+            repo.refresh()
             assertEquals(MangaOcrModelPhase.MISSING, repo.state.value.phase)
             assertTrue(root.listFiles().isNullOrEmpty())
         } finally { root.deleteRecursively() }

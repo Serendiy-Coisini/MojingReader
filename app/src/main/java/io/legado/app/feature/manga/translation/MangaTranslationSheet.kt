@@ -296,3 +296,73 @@ internal fun MangaOcrModelControls(
         }
     }
 }
+
+@Composable
+internal fun MangaComponentControls(
+    component: MangaComponent,
+    model: io.legado.app.domain.model.manga.MangaVisionModelState,
+    onIntent: (MangaTranslationIntent) -> Unit,
+) {
+    val runtime = component != MangaComponent.DETECTOR
+    val title = stringResource(when (component) {
+        MangaComponent.ONNX -> R.string.manga_runtime_name
+        MangaComponent.ML_KIT -> R.string.manga_mlkit_name
+        MangaComponent.DETECTOR -> R.string.manga_detector_name
+    })
+    val running = model.phase == MangaOcrModelPhase.DOWNLOADING
+    val ready = model.phase == MangaOcrModelPhase.READY
+    val failed = model.phase == MangaOcrModelPhase.FAILED
+    val partial = runtime && model.downloadedBytes > 0 && !ready
+    var confirm by rememberSaveable(component) { mutableStateOf(false) }
+    fun send(action: MangaComponentAction) = onIntent(MangaTranslationIntent.ManageComponent(component, action))
+    AppAlertDialog(
+        show = confirm,
+        onDismissRequest = { confirm = false },
+        title = stringResource(R.string.manga_component_remove, title),
+        text = stringResource(R.string.manga_component_remove_hint),
+        confirmText = stringResource(R.string.delete),
+        dismissText = stringResource(R.string.cancel),
+        onConfirm = { confirm = false; send(MangaComponentAction.DELETE) },
+        onDismiss = { confirm = false },
+    )
+    MangaModelSection(
+        title = title,
+        hint = stringResource(when (component) {
+            MangaComponent.ONNX -> R.string.manga_runtime_hint
+            MangaComponent.ML_KIT -> R.string.manga_mlkit_hint
+            MangaComponent.DETECTOR -> R.string.manga_detector_hint
+        }),
+        status = stringResource(when (model.phase) {
+            MangaOcrModelPhase.CHECKING -> R.string.manga_ocr_checking
+            MangaOcrModelPhase.MISSING -> R.string.manga_ocr_missing
+            MangaOcrModelPhase.DOWNLOADING -> R.string.manga_ocr_downloading
+            MangaOcrModelPhase.READY -> R.string.manga_ocr_ready
+            MangaOcrModelPhase.FAILED -> R.string.manga_ocr_failed
+        }),
+        statusColor = mangaModelStatusColor(ready, failed, running),
+        progress = if (running) model.downloadedBytes.toFloat() / model.totalBytes.coerceAtLeast(1) else null,
+        sizeText = if (running || partial) stringResource(R.string.manga_ocr_download_size,
+            model.downloadedBytes / 1048576f, model.totalBytes / 1048576f)
+        else stringResource(R.string.manga_model_size, model.totalBytes / 1048576f),
+        error = model.error,
+    ) {
+        if (running) SmallOutlinedButton(
+            onClick = { send(MangaComponentAction.PAUSE) },
+            text = stringResource(if (runtime) R.string.manga_component_pause else R.string.cancel))
+        else if (model.phase != MangaOcrModelPhase.CHECKING) {
+            if (!ready) SmallTonalButton(
+                icon = Icons.Default.Download,
+                onClick = { send(MangaComponentAction.DOWNLOAD) },
+                text = stringResource(when {
+                    model.needsUpdate -> R.string.manga_component_update
+                    failed -> R.string.manga_component_retry
+                    partial -> R.string.manga_component_resume
+                    else -> R.string.manga_component_download
+                }))
+            if (ready || partial || model.needsUpdate) SmallOutlinedButton(
+                icon = Icons.Default.Delete,
+                onClick = { confirm = true },
+                text = stringResource(R.string.delete))
+        }
+    }
+}

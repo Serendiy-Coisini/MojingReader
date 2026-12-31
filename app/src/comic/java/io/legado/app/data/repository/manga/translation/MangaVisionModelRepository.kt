@@ -88,11 +88,15 @@ internal class MangaVisionModelRepository(
             if (file != null) MangaOcrModelPhase.READY else MangaOcrModelPhase.MISSING,
             if (file != null) spec.bytes else 0,
             spec.bytes,
+            needsUpdate = file == null && target().exists(),
         )
     }
 
     override suspend fun refresh() = withContext(Dispatchers.IO) {
-        lock.withLock { publish(seeded()?.also { verified = it }) }
+        lock.withLock {
+            verified = seeded()
+            publish(verified)
+        }
     }
 
     override suspend fun download() = withContext(Dispatchers.IO) {

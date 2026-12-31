@@ -6,6 +6,22 @@ import org.junit.Test
 class AppReleaseInfoTest {
 
     @Test
+    fun unifiedReleaseServesBothLegacyProducts() {
+        val apk = asset("MojingReader-0.2-arm64-v8a.apk")
+        for (product in AppProduct.entries) {
+            assertEquals(listOf(apk), selectCompatibleAssets(listOf(apk), listOf("arm64-v8a"), product))
+        }
+    }
+
+    @Test
+    fun unifiedClientSkipsOldProductsAndExperimentalBuildsBeforeAbiSelection() {
+        val fallback = asset("MojingReader-0.2.1-universal.apk")
+        val assets = listOf(asset("MojingReader-0.1-comic-arm64-v8a.apk"),
+            asset("MojingReader-components-arm64-v8a-release.apk"), fallback)
+        assertEquals(listOf(fallback), selectCompatibleAssets(assets, listOf("arm64-v8a"), AppProduct.current))
+    }
+
+    @Test
     fun `falls back to next supported abi when preferred apk is missing`() {
         val selected = selectCompatibleAssets(
             assets = listOf(
