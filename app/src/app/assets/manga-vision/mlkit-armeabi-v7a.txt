@@ -1,0 +1,1 @@
+libmlkit_google_ocr_pipeline.so 6781940 06b9e2f587e401c6446aa0db344bb31b622957a2d04aa4eac03cde8b3a6ed78a

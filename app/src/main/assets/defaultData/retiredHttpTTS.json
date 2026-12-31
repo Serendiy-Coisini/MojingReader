@@ -1,0 +1,84 @@
+[
+  {
+    "id": -311,
+    "name": "微软听书·晓晓温柔女声",
+    "url": "edge://zh-CN-XiaoxiaoNeural",
+    "contentType": "audio/mpeg"
+  },
+  {
+    "id": -312,
+    "name": "微软听书·云扬沉稳讲书",
+    "url": "edge://zh-CN-YunyangNeural",
+    "contentType": "audio/mpeg"
+  },
+  {
+    "id": -313,
+    "name": "微软听书·云希少年男声",
+    "url": "edge://zh-CN-YunxiNeural",
+    "contentType": "audio/mpeg"
+  },
+  {
+    "id": -314,
+    "name": "微软听书·晓伊灵动女声",
+    "url": "edge://zh-CN-XiaoyiNeural",
+    "contentType": "audio/mpeg"
+  },
+  {
+    "id": -315,
+    "name": "微软听书·云健悬疑评书",
+    "url": "edge://zh-CN-YunjianNeural",
+    "contentType": "audio/mpeg"
+  },
+  {
+    "id": -316,
+    "name": "微软听书·晓敏粤语播讲",
+    "url": "edge://zh-HK-HiuMaanNeural",
+    "contentType": "audio/mpeg"
+  },
+  {
+    "id": -301,
+    "name": "百度听书·清亮女声",
+    "url": "https://fanyi.baidu.com/gettts?lan=zh&text={{java.encodeURI(speakText)}}&spd=5&source=web",
+    "contentType": "audio/(mpeg|mp3)",
+    "header": "{\"Referer\":\"https://fanyi.baidu.com/\",\"User-Agent\":\"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36\"}"
+  },
+  {
+    "id": -302,
+    "name": "百度听书·磁性男声",
+    "url": "https://tts.baidu.com/text2audio?tex={{java.encodeURI(java.encodeURI(speakText))}}&spd=5&per=106&cuid=baidu_speech_demo&idx=1&cod=2&lan=zh&ctp=1&pdt=301&vol=9&pit=5&_res_tag_=audio",
+    "contentType": "audio/(mpeg|mp3)",
+    "header": "{\"Referer\":\"https://tts.baidu.com/\",\"User-Agent\":\"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36\"}"
+  },
+  {
+    "id": -301,
+    "name": "百度听书·清亮女声",
+    "url": "https://fanyi.baidu.com/gettts?lan=zh&text={{java.encodeURI(speakText)}}&spd={{Math.min(9, Math.max(1, Math.round((speakSpeed + 5) / 10 + 3)))}}&source=web",
+    "contentType": "audio/mpeg",
+    "header": "{\"Referer\":\"https://fanyi.baidu.com/\",\"User-Agent\":\"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36\"}"
+  },
+  {
+    "id": -302,
+    "name": "百度听书·舒缓讲书",
+    "url": "https://fanyi.baidu.com/gettts?lan=zh&text={{java.encodeURI(speakText)}}&spd=3&source=web",
+    "contentType": "audio/mpeg",
+    "header": "{\"Referer\":\"https://fanyi.baidu.com/\",\"User-Agent\":\"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36\"}"
+  },
+  {
+    "id": -303,
+    "name": "Google 听书·自然普通话",
+    "url": "https://translate.googleapis.com/translate_tts?ie=UTF-8&q={{java.encodeURI(speakText)}}&tl=zh-CN&client=gtx&ttsspeed=1",
+    "contentType": "audio/mpeg"
+  },
+  {
+    "id": -304,
+    "name": "Google 听书·台湾国语",
+    "url": "https://translate.googleapis.com/translate_tts?ie=UTF-8&q={{java.encodeURI(speakText)}}&tl=zh-TW&client=gtx&ttsspeed=1",
+    "contentType": "audio/mpeg"
+  },
+  {
+    "id": -305,
+    "name": "Google 听书·粤语播讲",
+    "url": "https://translate.googleapis.com/translate_tts?ie=UTF-8&q={{java.encodeURI(speakText)}}&tl=yue&client=gtx&ttsspeed=1",
+    "contentType": "audio/mpeg"
+  }
+]

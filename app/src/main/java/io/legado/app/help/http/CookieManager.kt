@@ -1,0 +1,191 @@
+package io.legado.app.help.http
+
+import android.webkit.CookieManager
+import io.legado.app.constant.AppLog
+import io.legado.app.data.appDb
+import io.legado.app.help.CacheManager
+import io.legado.app.utils.NetworkUtils
+import io.legado.app.utils.splitNotBlank
+import okhttp3.Cookie
+import okhttp3.Headers
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Request
+import okhttp3.Response
+import org.jsoup.Connection
+
+@Suppress("ConstPropertyName")
+object CookieManager {
+    /**
+     * <domain>_session_cookie 会话期 cookie，应用重启后失效
+     * <domain>_cookie cookies 缓存
+     */
+
+    const val cookieJarHeader = "CookieJar"
+
+    /**
+     * 从响应中保存Cookies
+     */
+    fun saveResponse(response: Response) {
+        val url = response.request.url
+        val headers = response.headers
+        saveCookiesFromHeaders(url, headers)
+    }
+
+    fun saveResponse(response: Connection.Response) {
+        val url = response.url().toHttpUrlOrNull() ?: return
+        val headers = response.multiHeaders().toHeaders()
+        saveCookiesFromHeaders(url, headers)
+    }
+
+    private fun saveCookiesFromHeaders(url: HttpUrl, headers: Headers) {
+        val domain = NetworkUtils.getSubDomain(url.toString())
+        val cookies = Cookie.parseAll(url, headers)
+
+        val sessionCookie = cookies.filter { !it.persistent }.getString()
+        updateSessionCookie(domain, sessionCookie)
+
+        val cookieString = cookies.filter { it.persistent }.getString()
+        CookieStore.replaceCookie(domain, cookieString)
+    }
+
+    /**
+     * 加载Cookies到请求中
+     */
+    fun loadRequest(request: Request): Request {
+        val url = request.url.toString()
+        val domain = NetworkUtils.getSubDomain(url)
+
+        val cookie = CookieStore.getCookie(domain)
+        val requestCookie = request.header("Cookie")
+
+        val newCookie = mergeCookies(requestCookie, cookie) ?: return request
+
+        kotlin.runCatching {
+            return request.newBuilder()
+                .header("Cookie", newCookie)
+                .build()
+        }.onFailure {
+            AppLog.put("设置 Cookie 失败，已跳过本次附加，域名 $domain")
+        }
+
+        return request
+    }
+
+    private fun getSessionCookieMap(domain: String): MutableMap<String, String>? {
+        return getSessionCookie(domain)?.let { CookieStore.cookieToMap(it) }
+    }
+
+    fun getSessionCookie(domain: String): String? {
+        return CacheManager.getFromMemory("${domain}_session_cookie") as? String
+    }
+
+    private fun updateSessionCookie(domain: String, cookies: String) {
+        val sessionCookie = getSessionCookie(domain)
+        if (sessionCookie.isNullOrEmpty()) {
+            CacheManager.putMemory("${domain}_session_cookie", cookies)
+            return
+        }
+
+        val ck = mergeCookies(sessionCookie, cookies) ?: return
+        CacheManager.putMemory("${domain}_session_cookie", ck)
+    }
+
+    fun mergeCookies(vararg cookies: String?): String? {
+        val cookieMap = mergeCookiesToMap(*cookies)
+        return CookieStore.mapToCookie(cookieMap)
+    }
+
+    fun mergeCookiesToMap(vararg cookies: String?): MutableMap<String, String> {
+        return cookies.filterNotNull().map {
+            CookieStore.cookieToMap(it)
+        }.reduce { acc, cookieMap ->
+            acc.apply { putAll(cookieMap) }
+        }
+    }
+
+    /**
+     * 删除单个Cookie
+     */
+    fun removeCookie(url: String, key: String) {
+        val domain = NetworkUtils.getSubDomain(url)
+
+        getSessionCookieMap(domain)?.let {
+            it.remove(key)
+            CookieStore.mapToCookie(it)?.let { cookie ->
+                CacheManager.putMemory("${domain}_session_cookie", cookie)
+            }
+        }
+
+        val cookie = getCookieNoSession(url)
+        if (cookie.isNotEmpty()) {
+            val cookieMap = CookieStore.cookieToMap(cookie).apply { remove(key) }
+            CookieStore.mapToCookie(cookieMap)?.let {
+                CookieStore.setCookie(url, it)
+            }
+        }
+    }
+
+    fun getCookieNoSession(url: String): String {
+        val domain = NetworkUtils.getSubDomain(url)
+        val cacheCookie = CacheManager.getFromMemory("${domain}_cookie") as? String
+
+        return if (cacheCookie != null) {
+            cacheCookie
+        } else {
+            val cookieBean = appDb.cookieDao.get(domain)
+            cookieBean?.cookie ?: ""
+        }
+    }
+
+    fun applyToWebView(url: String) = syncToWebView(url)
+
+    /**
+     * 将持久化在 [CookieStore] 中的登录 Cookie 同步注入到系统 WebView，不清除现有会话 Cookie，
+     * 仅向请求的主机写入，不把主机专属的 Cookie 扩展到所有子域。
+     */
+    fun syncToWebView(vararg urls: String) {
+        val cookieManager = runCatching { CookieManager.getInstance() }.getOrNull() ?: return
+        runCatching { cookieManager.setAcceptCookie(true) }
+        var wroteAny = false
+        for (rawUrl in urls) {
+            if (rawUrl.isBlank()) continue
+            val baseUrl = NetworkUtils.getBaseUrl(rawUrl) ?: continue
+            // 登录与播放使用同一 WebView CookieManager。不要把合并后的跨子域快照
+            // 回灌为 host-only Cookie，否则旧会话会遮蔽站点新签发的 Domain Cookie。
+            if (NetworkUtils.getSubDomainOrNull(rawUrl) == "ximalaya.com") continue
+            val cookieStr = CookieStore.getCookie(rawUrl)
+            if (cookieStr.isBlank()) continue
+            val existing = CookieStore.cookieToMap(cookieManager.getCookie(rawUrl).orEmpty())
+            val pairs = cookieStr.splitNotBlank(";")
+            for (pair in pairs) {
+                val trimmed = pair.trim()
+                if (trimmed.isEmpty() || !trimmed.contains('=')) continue
+                if (trimmed.substringBefore('=').trim() in existing) continue
+                cookieManager.setCookie(baseUrl, "$trimmed; Path=/")
+                wroteAny = true
+            }
+        }
+        if (wroteAny) {
+            runCatching { cookieManager.flush() }
+        }
+    }
+
+    fun List<Cookie>.getString() = buildString {
+        this@getString.forEachIndexed { index, cookie ->
+            if (index > 0) append("; ")
+            append(cookie.name).append('=').append(cookie.value)
+        }
+    }
+
+    private fun Map<String, List<String>>.toHeaders(): Headers {
+        return Headers.Builder().apply {
+            this@toHeaders.forEach { (k, v) ->
+                v.forEach {
+                    add(k, it)
+                }
+            }
+        }.build()
+    }
+
+}
