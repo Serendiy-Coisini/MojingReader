@@ -1,0 +1,12 @@
+<resources>
+    <string name="shelf_depth">3D bookshelf</string>
+    <string name="shelf_tint">Tint spines from covers</string>
+    <string name="shelf_locked">Locked book</string>
+    <string name="shelf_series">%1$d volumes</string>
+    <string name="shelf_prev">Previous book</string>
+    <string name="shelf_next">Next book</string>
+    <string name="shelf_open">Open %1$s</string>
+    <string name="shelf_details">Details</string>
+    <string name="shelf_index">%1$d of %2$d</string>
+    <string name="shelf_choose">Select book</string>
+</resources>

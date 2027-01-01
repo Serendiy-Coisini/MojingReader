@@ -395,7 +395,7 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            WebService.startForeground(this)
+            WebService.start(this)
         } else {
             toastOnUi(R.string.web_service_local_network_permission_denied)
         }
@@ -553,7 +553,7 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
      */
     private fun startWebServiceWithLocalNetworkPermission() {
         if (LocalNetworkAccess.isGranted(this)) {
-            WebService.startForeground(this)
+            WebService.start(this)
         } else {
             webServiceLocalNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
@@ -567,7 +567,7 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
             LocalNetworkAccess.isGranted(this) &&
             io.legado.app.utils.NetworkUtils.getLocalIPAddress().isNotEmpty()
         ) {
-            WebService.startForeground(this)
+            WebService.start(this)
         }
         if (isPlaybackOverlayVisible) {
             // 播放浮层盖在顶层时，回到前台确保系统栏可见且图标色跟随应用主题。

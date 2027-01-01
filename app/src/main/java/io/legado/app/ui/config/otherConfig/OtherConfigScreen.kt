@@ -211,6 +211,15 @@ fun OtherConfigScreen(
                         )
                     }
 
+                SearchableSetting("other.web_service_persistent") {
+                    SwitchSettingItem(
+                        title = stringResource(R.string.web_service_persistent),
+                        description = stringResource(R.string.web_service_persistent_summary),
+                        checked = state.webServicePersistent,
+                        onCheckedChange = { onIntent(OtherConfigIntent.WebServicePersistentChanged(it)) }
+                    )
+                }
+
                 SearchableSetting("other.web_service_wake_lock") {
                     SwitchSettingItem(
                         title = stringResource(R.string.web_service_wake_lock),

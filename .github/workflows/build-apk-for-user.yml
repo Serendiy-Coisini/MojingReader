@@ -249,7 +249,7 @@ jobs:
           info=$("$tools/aapt" dump badging "$apk" | sed -n '1p')
           echo "$info"
           [[ "$info" == *"name='io.legato.kazusa'"* ]]
-          [[ "$info" == *"versionCode='$((10013 + GITHUB_RUN_NUMBER))'"* ]]
+          [[ "$info" == *"versionCode='$((10014 + GITHUB_RUN_NUMBER))'"* ]]
           version=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<< "$info")
           [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
           test "$apk" = "dist/MojingReader-$version-arm64-v8a.apk"

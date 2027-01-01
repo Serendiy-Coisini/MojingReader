@@ -27,8 +27,8 @@ class BookshelfSettingsMappingTest {
     }
 
     @Test
-    fun `Bookshelf 55 键写读映射逐字段对应`() {
-        assertEquals(55, BookshelfSettings().toPrefMap().size)
+    fun `Bookshelf 56 键写读映射逐字段对应`() {
+        assertEquals(56, BookshelfSettings().toPrefMap().size)
         bookshelfMappingSamples().forEach { expected ->
             assertEquals(expected.expectedPrefMap(), expected.toPrefMap())
             assertEquals(
@@ -203,6 +203,7 @@ private fun bookshelfMappingSamples(): List<BookshelfSettings> {
         base.copy(bookshelfTitleSmallFont = true),
         base.copy(bookshelfTitleCenter = true),
         base.copy(bookshelfCoverShadow = true),
+        base.copy(bookshelfTintSpines = true, bookshelfLayoutModePortrait = 2, bookshelfLayoutModeLandscape = 2),
         base.copy(headerStyle = BookshelfHeaderStyle.Dimensional),
         base.copy(headerStyle = BookshelfHeaderStyle.Diagonal),
         base.copy(bookshelfGridFixedColumns = true),
@@ -256,6 +257,7 @@ private fun BookshelfSettings.expectedPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.bookshelfTitleCenter to bookshelfTitleCenter,
     PreferKey.bookshelfTitleMaxLines to bookshelfTitleMaxLines,
     PreferKey.bookshelfCoverShadow to bookshelfCoverShadow,
+    PreferKey.bookshelfTintSpines to bookshelfTintSpines,
     PreferKey.bookshelfHeaderStyle to headerStyle.storageValue,
     PreferKey.bookshelfCardColor to bookshelfCardColor,
     PreferKey.bookshelfCardColorDark to bookshelfCardColorDark,

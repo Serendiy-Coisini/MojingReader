@@ -20,7 +20,6 @@ import io.legado.app.api.controller.BookSourceController
 import io.legado.app.api.controller.ReplaceRuleController
 import io.legado.app.api.controller.RssSourceController
 import io.legado.app.model.localBook.LocalBook
-import io.legado.app.service.WebService
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.stackTraceStr
 import io.legado.app.web.socket.BookSearchWebSocket
@@ -62,7 +61,6 @@ class KtorServer(private val port: Int) {
                 post("/deleteBook") { handlePost { BookController.deleteBook(it) } }
                 post("/saveBookProgress") { handlePost { BookController.saveBookProgress(it) } }
                 post("/addLocalBook") {
-                    WebService.serve()
                     val multipart = call.receiveMultipart()
                     var fileName: String? = null
                     val tempFile = File(appCtx.cacheDir, "upload_${System.currentTimeMillis()}")
@@ -133,7 +131,6 @@ class KtorServer(private val port: Int) {
                 get("/getReplaceRules") { handleGet { ReplaceRuleController.allRules } }
 
                 get("{...}") {
-                    WebService.serve()
                     var uri = call.request.path()
                     if (uri.endsWith("/")) uri += "index.html"
                     val inputStream = assetsWeb.getInputStream(uri)
@@ -176,7 +173,6 @@ class KtorServer(private val port: Int) {
     private suspend fun RoutingContext.handlePost(
         block: suspend (String?) -> ReturnData
     ) {
-        WebService.serve()
         try {
             val postData = call.receiveText()
             val returnData = block(postData)
@@ -190,7 +186,6 @@ class KtorServer(private val port: Int) {
     private suspend fun RoutingContext.handleGet(
         block: (Map<String, List<String>>) -> ReturnData?
     ) {
-        WebService.serve()
         try {
             val parameters = call.queryParameters.entries()
                 .associate { it.key to it.value }

@@ -115,12 +115,13 @@ internal fun dimensionalShelfSceneHeight(viewportWidth: Dp): Dp {
 }
 
 @Composable
-private fun rememberShelfDimensions(viewportWidth: Dp): ShelfDimensions {
+private fun rememberShelfDimensions(viewportWidth: Dp, fullShelf: Boolean = false): ShelfDimensions {
     val density = LocalDensity.current
-    return remember(viewportWidth, density) {
+    return remember(viewportWidth, density, fullShelf) {
         with(density) {
             val cover = coverWidth(viewportWidth)
             ShelfDimensions(
+                fullShelf = fullShelf,
                 viewportWidth = viewportWidth.toPx(),
                 coverWidth = cover.roundToPx().coerceAtLeast(1),
                 spineWidth = spineWidth(viewportWidth).roundToPx(),
@@ -129,7 +130,7 @@ private fun rememberShelfDimensions(viewportWidth: Dp): ShelfDimensions {
                 top = 10.dp.toPx(),
                 floor = 12.dp.toPx(),
                 airLeft = FocusAirLeft.toPx(),
-                coverOverlap = FocusCoverOverlap.toPx(),
+                coverOverlap = if (fullShelf) 3.dp.toPx() else FocusCoverOverlap.toPx(),
                 railTilt = RailTilt.toPx(),
                 railCurvature = RailCurvature.toPx(),
             )
@@ -147,6 +148,8 @@ internal fun DimensionalShelfScene(
     onPreview: (Int) -> Unit,
     preferCache: Boolean,
     modifier: Modifier = Modifier,
+    fullShelf: Boolean = false,
+    tintSpines: Boolean = false,
 ) {
     val openLabel = stringResource(R.string.dimensional_bookshelf_open_book)
     val previewLabel = stringResource(R.string.dimensional_bookshelf_preview_book)
@@ -186,11 +189,16 @@ internal fun DimensionalShelfScene(
         }
     }
     Box(modifier.fillMaxWidth().clipToBounds()) {
-        val dimensions = rememberShelfDimensions(viewportWidth)
+        val dimensions = rememberShelfDimensions(viewportWidth, fullShelf)
         val period = books.size + 1
-        val slots = remember(position, dimensions, books.size) {
+        val slots = remember(position, dimensions, books.size, fullShelf) {
             derivedStateOf {
-                if (books.size == 1) 0..0 else dimensions.slotsAround(position.value)
+                val range = dimensions.slotsAround(position.value)
+                when {
+                    books.size == 1 -> 0..0
+                    fullShelf -> range.first.coerceAtLeast(0)..range.last.coerceAtMost(books.lastIndex)
+                    else -> range
+                }
             }
         }.value
         // Repeated volumes remain tappable. Expose the closest copy of each through semantics.
@@ -255,11 +263,11 @@ internal fun DimensionalShelfScene(
                 },
             content = {
                 for (slot in slots) {
-                    key(slot) {
+                    key(slot, fullShelf && tintSpines) {
                         val index = slot.mod(period)
                         val book = books.getOrNull(index)
                         val paletteKey = paletteKeys.getOrNull(index)
-                        val accent = paletteKey?.let(coverColors::get)
+                        val accent = if (fullShelf && !tintSpines) null else paletteKey?.let(coverColors::get)
                         val ordinal = if (book == null) "" else
                             stringResource(R.string.dimensional_bookshelf_spine_number, index + 1)
                         val semantics = if (book != null && slot in accessibleSlots) {
@@ -282,24 +290,29 @@ internal fun DimensionalShelfScene(
                         } else {
                             Modifier.combinedClickable(
                                 role = Role.Button,
-                                onClickLabel = openLabel,
+                                onClickLabel = if (fullShelf && slot != selectedSlot)
+                                    stringResource(R.string.shelf_choose) else openLabel,
                                 onLongClickLabel = previewLabel,
                                 onClick = { onOpen(index) },
                                 onLongClick = { onPreview(index) },
                             )
                         }
+                        val geometry = remember(dimensions, book?.length) {
+                            if (!fullShelf || book == null) dimensions else dimensions.forLength(book.length)
+                        }
                         ShelfVolume(
                             book = book,
+                            loadCover = !fullShelf || abs(slot - selectedSlot) <= 2,
                             number = ordinal,
                             coverColor = accent,
-                            onCoverLoaded = if (paletteKey != null && accent == null) {
+                            onCoverLoaded = if ((!fullShelf || tintSpines) && paletteKey != null && accent == null) {
                                 { image -> sampleCoverColor(paletteKey, image) }
                             } else {
                                 null
                             },
                             slot = slot,
                             position = position,
-                            dimensions = dimensions,
+                            dimensions = geometry,
                             preferCache = preferCache,
                             modifier = semantics.then(actions),
                         )
@@ -307,8 +320,10 @@ internal fun DimensionalShelfScene(
                 }
             },
         ) { measurables, constraints ->
-            val volumes = measurables.map {
-                it.measure(Constraints.fixed(dimensions.volumeWidth, dimensions.volumeHeight))
+            val volumes = measurables.mapIndexed { index, measurable ->
+                val length = if (fullShelf) books[slots.first + index].length else 0
+                val width = dimensions.volumeWidth + dimensions.extraWidth(length)
+                measurable.measure(Constraints.fixed(width, dimensions.volumeHeight))
             }
             layout(constraints.maxWidth, constraints.maxHeight) {
                 val focus = position.value
@@ -327,19 +342,24 @@ internal fun DimensionalShelfScene(
     }
 }
 
-private class ShelfDimensions(
-    viewportWidth: Float,
+private data class ShelfDimensions(
+    val fullShelf: Boolean,
+    private val viewportWidth: Float,
     val coverWidth: Int,
     val spineWidth: Int,
     val bodyHeight: Int,
     private val pitch: Float,
     private val top: Float,
     val floor: Float,
-    airLeft: Float,
-    coverOverlap: Float,
+    private val airLeft: Float,
+    private val coverOverlap: Float,
     private val railTilt: Float,
     private val railCurvature: Float,
 ) {
+    // Keep the pitch constant so that changing the page count cannot shift the rail.
+    fun extraWidth(chapters: Int) = (spineWidth * .18f * chapters.coerceIn(0, 1200) / 1200).roundToInt()
+    fun forLength(chapters: Int) = copy(spineWidth = spineWidth + extraWidth(chapters))
+
     val coverRun = coverWidth * CoverProjection
     val rise = (coverWidth * -CoverShear).roundToInt()
     val spineTilt = (spineWidth * SpineShear).roundToInt()
@@ -347,7 +367,7 @@ private class ShelfDimensions(
     // Clear the spine on the left and keep a slim overlap at the right edge of the cover.
     private val leftSpace = (airLeft + pull + spineWidth - pitch).coerceAtLeast(pitch * 0.34f)
     private val rightSpace = (spineWidth + coverRun - coverOverlap - pitch - pull).coerceAtLeast(pitch * 0.34f)
-    val lift = bodyHeight * 0.28f
+    val lift = bodyHeight * if (fullShelf) 0.42f else 0.28f
     val volumeWidth = (spineWidth + coverRun).roundToInt()
     val volumeHeight = rise + spineTilt + bodyHeight
     private val center = (viewportWidth - volumeWidth) / 2f + pull
@@ -369,7 +389,7 @@ private class ShelfDimensions(
         val fromFocus = abs(distance)
         val focusedLift = smoothStep((0.88f - fromFocus) / 0.88f)
         val adjacentLift = smoothStep(1f - abs(fromFocus - 1f)) * AdjacentLiftFraction
-        return focusedLift + adjacentLift
+        return if (fullShelf) smoothStep(1f - fromFocus) else focusedLift + adjacentLift
     }
 
     fun bookLeft(distance: Float, divider: Boolean): Float {
@@ -409,6 +429,7 @@ private fun smoothStep(value: Float): Float {
 @Composable
 private fun ShelfVolume(
     book: BookshelfHeaderBook?,
+    loadCover: Boolean,
     number: String,
     coverColor: Color?,
     onCoverLoaded: ((Image) -> Unit)?,
@@ -420,8 +441,10 @@ private fun ShelfVolume(
 ) {
     val colors = LegadoTheme.colorScheme
     val dark = LegadoTheme.isDark
-    val faceColor = lerp(colors.surfaceContainerHigh, colors.surface, 0.3f)
-    val spineColor = lerp(faceColor, colors.onSurface, 0.055f)
+    val faceColor = if (dimensions.fullShelf && !dark) lerp(colors.surface, Color(0xFFFFFEF7), .86f)
+        else lerp(colors.surfaceContainerHigh, colors.surface, 0.3f)
+    val spineColor = if (dimensions.fullShelf && coverColor != null) lerp(faceColor, coverColor, .24f)
+        else lerp(faceColor, colors.onSurface, if (dimensions.fullShelf) .012f else .055f)
     val spineBrush = remember(spineColor, colors.surface) {
         Brush.horizontalGradient(listOf(spineColor, lerp(spineColor, colors.surface, 0.46f)))
     }
@@ -457,7 +480,7 @@ private fun ShelfVolume(
                 val separatorWidth = 0.6.dp.toPx()
                 val separator = colors.onSurface.copy(alpha = if (dark) 0.12f else 0.10f)
                 val topSeparator = separator.copy(alpha = separator.alpha * 0.75f)
-                val ink = colors.onSurface.copy(alpha = if (dark) 0.10f else 0.14f)
+                val ink = colors.onSurface.copy(alpha = if (dimensions.fullShelf) .28f else if (dark) 0.10f else 0.14f)
                 val light = if (dark) colors.onSurface else Color.White
                 onDrawWithContent {
                     drawPath(top, paper)
@@ -507,6 +530,9 @@ private fun ShelfVolume(
                     brush = spineBrush,
                     coverColor = coverColor,
                     modifier = spineModifier,
+                    progress = book.progress,
+                    unread = book.unread,
+                    fullShelf = dimensions.fullShelf,
                 )
             }
             Box(
@@ -514,9 +540,27 @@ private fun ShelfVolume(
                     .clearAndSetSemantics { }
                     .projectFace(CoverProjection, CoverShear)
                     .background(faceColor)
-                    .padding(horizontal = 8.dp, vertical = 14.dp),
+                    .drawWithCache {
+                        val label = "NO. " + number.padStart(3, '0')
+                        val stamp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = colors.onSurface.copy(alpha = .64f).toArgb()
+                            typeface = Typeface.MONOSPACE
+                            textSize = 8.dp.toPx()
+                        }
+                        val inset = 9.dp.toPx()
+                        val baseline = 15.dp.toPx()
+                        onDrawBehind {
+                            if (dimensions.fullShelf && book != null && !book.locked) {
+                                drawIntoCanvas {
+                                    it.nativeCanvas.drawText(label, inset, baseline, stamp)
+                                    it.nativeCanvas.drawText("M O J I N G", inset, size.height - inset, stamp)
+                                }
+                            }
+                        }
+                    }
+                    .padding(horizontal = 8.dp, vertical = if (dimensions.fullShelf) 23.dp else 14.dp),
             ) {
-                if (book != null) {
+                if (book != null && !book.locked && loadCover) {
                     CoilBookCover(
                         name = book.title,
                         author = book.author,
@@ -529,7 +573,7 @@ private fun ShelfVolume(
                         onImageLoaded = onCoverLoaded,
                         builtInFallback = { ShelfFallbackCover(book.title, book.author) },
                     )
-                } else {
+                } else if (book == null) {
                     Box(Modifier.fillMaxSize().dividerPattern(patternInk, cellSize = 22.dp))
                 }
             }
@@ -612,6 +656,9 @@ private fun ShelfSpine(
     brush: Brush,
     coverColor: Color?,
     modifier: Modifier,
+    progress: Float,
+    unread: Boolean,
+    fullShelf: Boolean,
 ) {
     val colors = LegadoTheme.colorScheme
     val typography = LegadoTheme.typography
@@ -634,7 +681,7 @@ private fun ShelfSpine(
                 val availableLength = (size.height - 36.dp.toPx()).roundToInt().coerceAtLeast(1)
                 // Keep a clear margin on both sides of the spine instead of letting the
                 // glyphs fill its full width.
-                val titleSize = minOf(7.5.dp.toPx(), size.width * 0.55f)
+                val titleSize = if (fullShelf) minOf(10.dp.toPx(), size.width * .74f) else minOf(7.5.dp.toPx(), size.width * 0.55f)
                 val ink = colors.onSurface.copy(alpha = 0.92f)
                 // A hairline imprint near the foot; it reads as a cloth spine instead of
                 // a flat coloured slab.
@@ -653,6 +700,12 @@ private fun ShelfSpine(
                         strokeWidth = ruleWidth,
                     )
                     drawCircle(colorDot, radius = dotRadius, center = dotCenter)
+                    if (unread) drawCircle(colors.primary, 1.55.dp.toPx(), Offset(size.width / 2, size.height - 16.dp.toPx()))
+                    if (progress > 0) drawLine(
+                        colors.primary, Offset(ruleInset, ruleY),
+                        Offset(ruleInset + (size.width - 2 * ruleInset) * progress, ruleY),
+                        strokeWidth = 1.4.dp.toPx()
+                    )
                 }
                 if (upright) {
                     val cellHeight = titleSize + 2.dp.toPx()
@@ -661,7 +714,7 @@ private fun ShelfSpine(
                     // paragraph can clip at the narrow width of the spine.
                     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         this.color = ink.toArgb()
-                        typeface = Typeface.DEFAULT
+                        typeface = if (fullShelf) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                         textAlign = Paint.Align.CENTER
                         textSize = titleSize
                     }
@@ -701,7 +754,7 @@ private fun ShelfSpine(
             text = number,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 5.dp),
             style = typography.labelSmall,
-            fontSize = 7.sp,
+            fontSize = if (fullShelf && number.length > 2) 5.sp else 7.sp,
             color = colors.onSurfaceVariant.copy(alpha = 0.64f),
             maxLines = 1,
         )

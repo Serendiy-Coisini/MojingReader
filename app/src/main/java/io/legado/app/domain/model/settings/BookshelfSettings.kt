@@ -45,6 +45,7 @@ data class BookshelfSettings(
     val bookshelfTitleCenter: Boolean = true,
     val bookshelfTitleMaxLines: Int = 2,
     val bookshelfCoverShadow: Boolean = false,
+    val bookshelfTintSpines: Boolean = false,
     val headerStyle: BookshelfHeaderStyle = BookshelfHeaderStyle.Hidden,
     val bookshelfCardColor: Int = 0,
     val bookshelfCardColorDark: Int = 0,

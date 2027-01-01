@@ -30,6 +30,8 @@ import kotlin.coroutines.CoroutineContext
 
 abstract class BaseService : LifecycleService() {
 
+    protected open val requiresForeground: Boolean = true
+
     private val simpleName = this::class.simpleName.toString()
     @Volatile
     private var isForeground = false
@@ -61,6 +63,7 @@ abstract class BaseService : LifecycleService() {
         super.onCreate()
         if (!enterForeground()) return
         LifecycleHelp.onServiceCreate(this)
+        if (!requiresForeground) return
         val localPreferencesRepository: SettingsRepository = get(SettingsRepository::class.java)
         val checked: Boolean = runBlocking {
             localPreferencesRepository.getPreference(
@@ -126,6 +129,7 @@ abstract class BaseService : LifecycleService() {
      * 调用方可能是 ConnectivityManager 等系统回调线程，异常会直接终止进程。
      */
     private fun enterForeground(): Boolean {
+        if (!requiresForeground) return true
         if (isForeground) return true
         if (foregroundStartRejected) {
             stopSelf()

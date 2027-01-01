@@ -134,11 +134,6 @@ fun BookshelfConfigSheet(
 
             PillHeaderDivider(title = stringResource(R.string.bookshelf_section_layout))
 
-            BookshelfHeaderSetting(
-                style = settings.headerStyle,
-                onStyleChange = onHeaderStyleChange,
-            )
-
             // Layout Mode (non-folder)
             val layoutMode =
                 if (isLandscape) settings.bookshelfLayoutModeLandscape
@@ -146,6 +141,13 @@ fun BookshelfConfigSheet(
             val folderLayoutMode =
                 if (isLandscape) settings.bookshelfFolderLayoutModeLandscape
                 else settings.bookshelfFolderLayoutModePortrait
+
+            if (layoutMode != 2) {
+                BookshelfHeaderSetting(
+                    style = settings.headerStyle,
+                    onStyleChange = onHeaderStyleChange,
+                )
+            }
 
             // Folder Layout Mode
             AnimatedVisibility(visible = settings.bookGroupStyle == 2) {
@@ -264,9 +266,10 @@ fun BookshelfConfigSheet(
                 selectedValue = layoutMode.toString(),
                 displayEntries = arrayOf(
                     stringResource(R.string.layout_mode_list),
-                    stringResource(R.string.layout_mode_grid)
+                    stringResource(R.string.layout_mode_grid),
+                    stringResource(R.string.shelf_depth)
                 ),
-                entryValues = arrayOf("0", "1"),
+                entryValues = arrayOf("0", "1", "2"),
                 onValueChange = { value ->
                     onUpdate {
                         if (isLandscape) {
@@ -278,6 +281,14 @@ fun BookshelfConfigSheet(
                 }
             )
 
+            if (layoutMode == 2) {
+                CompactSwitchSettingItem(
+                    title = stringResource(R.string.shelf_tint),
+                    checked = settings.bookshelfTintSpines,
+                    color = LegadoTheme.colorScheme.surface,
+                    onCheckedChange = { value -> onUpdate { it.copy(bookshelfTintSpines = value) } }
+                )
+            }
             AnimatedVisibility(
                 visible = layoutMode == 1
             ) {
@@ -395,7 +406,7 @@ fun BookshelfConfigSheet(
             }
 
             AnimatedVisibility(
-                visible = layoutMode != 1
+                visible = layoutMode == 0
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -600,26 +611,26 @@ fun BookshelfConfigSheet(
                 }
             }
 
+            if (layoutMode != 2) {
+                CompactSliderSettingItem(
+                    title = stringResource(R.string.max_title_lines),
+                    value = settings.bookshelfTitleMaxLines.toFloat(),
+                    valueRange = 1f..5f,
+                    steps = 4,
+                    onValueChange = { value ->
+                        onUpdate { it.copy(bookshelfTitleMaxLines = value.toInt()) }
+                    }
+                )
 
-
-            CompactSliderSettingItem(
-                title = stringResource(R.string.max_title_lines),
-                value = settings.bookshelfTitleMaxLines.toFloat(),
-                valueRange = 1f..5f,
-                steps = 4,
-                onValueChange = { value ->
-                    onUpdate { it.copy(bookshelfTitleMaxLines = value.toInt()) }
-                }
-            )
-
-            CompactSwitchSettingItem(
-                title = stringResource(R.string.cover_shadow),
-                checked = settings.bookshelfCoverShadow,
-                color = LegadoTheme.colorScheme.surface,
-                onCheckedChange = { value ->
-                    onUpdate { it.copy(bookshelfCoverShadow = value) }
-                }
-            )
+                CompactSwitchSettingItem(
+                    title = stringResource(R.string.cover_shadow),
+                    checked = settings.bookshelfCoverShadow,
+                    color = LegadoTheme.colorScheme.surface,
+                    onCheckedChange = { value ->
+                        onUpdate { it.copy(bookshelfCoverShadow = value) }
+                    }
+                )
+            }
 
             PillHeaderDivider(title = stringResource(R.string.bookshelf_section_badge))
 

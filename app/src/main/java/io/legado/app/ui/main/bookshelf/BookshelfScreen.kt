@@ -85,6 +85,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -135,6 +136,8 @@ import io.legado.app.ui.main.LocalMainPagerTopBarHost
 import io.legado.app.ui.main.MainPagerBottomTabBar
 import io.legado.app.ui.main.MainPagerPageChromeEffect
 import io.legado.app.ui.main.shelfShellSharedTransitionOverlay
+import io.legado.app.feature.bookshelf.DepthShelf
+import io.legado.app.feature.bookshelf.initialShelfFocus
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.LocalBottomOverlayPadding
 import io.legado.app.ui.theme.adaptiveContentPaddingBookshelf
@@ -1107,8 +1110,12 @@ fun BookshelfScreen(
                             )
                         }
                     } else {
+                        val depthMode = if (isLandscape) uiState.settings.bookshelfLayoutModeLandscape
+                            else uiState.settings.bookshelfLayoutModePortrait
                         HorizontalPager(
                             state = pagerState,
+                            userScrollEnabled = depthMode != 2 || isEditMode || uiState.isSearch ||
+                                uiState.expandedSeriesName != null,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .then(
@@ -1212,6 +1219,7 @@ fun BookshelfScreen(
                                             },
                                             onLockedBookClick = requestBookUnlock,
                                             isCurrentPage = isSelectedGroup,
+                                            depthResetRequest = if (isSelectedGroup) scrollToTopRequest else 0L,
                                             sharedCoverGroupId = group.groupId,
                                             sharedTransitionScope = sharedTransitionScope,
                                             animatedVisibilityScope = animatedVisibilityScope,
@@ -1916,6 +1924,7 @@ fun BookshelfPage(
     /** 点击处于脱敏状态的私密书籍：请求验证，验证通过后自动打开阅读 */
     onLockedBookClick: (String) -> Unit = {},
     isCurrentPage: Boolean = true,
+    depthResetRequest: Long = 0L,
     sharedCoverGroupId: Long,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
@@ -1950,11 +1959,12 @@ fun BookshelfPage(
 
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val bookshelfLayoutMode = if (isLandscape) {
+    val requestedLayout = if (isLandscape) {
         uiState.settings.bookshelfLayoutModeLandscape
     } else {
         uiState.settings.bookshelfLayoutModePortrait
     }
+    val bookshelfLayoutMode = if (requestedLayout == 0) 0 else 1
     val bookshelfLayoutGrid = if (isLandscape) {
         uiState.settings.bookshelfLayoutGridLandscape
     } else {
@@ -1990,7 +2000,7 @@ fun BookshelfPage(
     val collapseSeries = !uiState.isEditMode && !uiState.isSearch
     val headerStyle = uiState.settings.headerStyle
     val leadingContent: (@Composable (Dp) -> Unit)? =
-        if (headerStyle != BookshelfHeaderStyle.Hidden && collapseSeries && !canReorderBooks) {
+        if (headerStyle != BookshelfHeaderStyle.Hidden && collapseSeries && !canReorderBooks && requestedLayout != 2) {
             val featuredBooks = remember(books, uiState.privateAccess, uiState.privateSettings) {
                 books.asSequence()
                     .filterNot(uiState::isBookLocked)
@@ -2042,6 +2052,72 @@ fun BookshelfPage(
     // 切换分组/进入搜索或编辑态时收起面板，避免展开状态跨上下文残留
     LaunchedEffect(uiState.selectedGroupId, collapseSeries) {
         if (!collapseSeries) onSeriesExpandChange(null)
+    }
+    var focusKey by rememberSaveable(sharedCoverGroupId) { mutableStateOf<String?>(null) }
+    var focusIndex by rememberSaveable(sharedCoverGroupId) { mutableIntStateOf(-1) }
+    if (requestedLayout == 2 && collapseSeries) {
+        val panel = remember(entries, expandedSeriesName) {
+            entries.indexOfFirst { it is BookshelfEntry.SeriesPanel }
+        }
+        if (panel < 0) {
+            val lockedTitle = stringResource(R.string.shelf_locked)
+            val seriesFormat = stringResource(R.string.shelf_series)
+            val start = remember(entries) {
+                entries.indexOfFirst { it.key == focusKey }.takeIf { it >= 0 }
+                    ?: initialShelfFocus(focusIndex, entries.size)
+            }
+            val volumes = remember(entries, uiState.privateAccess, uiState.privateSettings,
+                uiState.settings.showUnread, lockedTitle, seriesFormat) {
+                entries.mapIndexed { index, entry ->
+                    val series = entry as? BookshelfEntry.Series
+                    val item = series?.first ?: (entry as BookshelfEntry.Single).item
+                    val book = item.book
+                    if (uiState.isBookLocked(item)) {
+                        BookshelfHeaderBook("locked:$index", lockedTitle, "", null, null, locked = true)
+                    } else if (series != null) {
+                        BookshelfHeaderBook(book.bookUrl, series.name, seriesFormat.format(series.members.size),
+                            series.coverPath ?: book.getDisplayCover(), book.origin)
+                    } else {
+                        BookshelfHeaderBook(book.bookUrl, book.name, book.author, book.getDisplayCover(), book.origin,
+                            chapter = book.durChapterTitle.orEmpty(),
+                            progress = if (book.totalChapterNum > 0 && book.durChapterTime > 0)
+                                ((book.durChapterIndex + 1f) / book.totalChapterNum).coerceIn(0f, 1f) else 0f,
+                            unread = uiState.settings.showUnread && book.getUnreadChapterNum() > 0,
+                            length = book.totalChapterNum)
+                    }
+                }.toImmutableList()
+            }
+            DepthShelf(
+                modifier = Modifier.fillMaxSize().padding(
+                    top = paddingValues.calculateTopPadding(),
+                    bottom = bookshelfPageBottomPadding(uiState.useRaisedBottomInset, bottomOverlayPadding)
+                ),
+                books = volumes, initialIndex = start, tint = uiState.settings.bookshelfTintSpines,
+                resetRequest = depthResetRequest,
+                onFocus = { index -> focusIndex = index; focusKey = entries[index].key },
+                onAction = { index, long ->
+                    when (val entry = entries[index]) {
+                        is BookshelfEntry.Single -> {
+                            val item = entry.item
+                            when {
+                                uiState.isBookLocked(item) -> onLockedBookClick(item.book.bookUrl)
+                                long -> onBookLongClick(item.book, null)
+                                else -> onBookClick(item.book, null)
+                            }
+                        }
+                        is BookshelfEntry.Series -> if (uiState.isBookLocked(entry.first)) {
+                            onLockedBookClick(entry.first.book.bookUrl)
+                        } else onSeriesExpandChange(entry.name)
+                        is BookshelfEntry.SeriesPanel -> Unit
+                    }
+                }
+            )
+            return
+        }
+        BackHandler(enabled = isCurrentPage) { onSeriesExpandChange(null) }
+        LaunchedEffect(panel, isCurrentPage) {
+            if (isCurrentPage) gridState.requestScrollToItem((panel - 1).coerceAtLeast(0) + if (leadingContent == null) 0 else 1)
+        }
     }
     val coverContext = LocalContext.current
     val coverScope = rememberCoroutineScope()

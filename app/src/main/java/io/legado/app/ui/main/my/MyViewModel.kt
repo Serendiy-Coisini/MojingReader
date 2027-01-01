@@ -97,7 +97,7 @@ class MyViewModel(application: Application) : BaseViewModel(application), KoinCo
                     viewModelScope.launch {
                         otherSettingsGateway.update { it.copy(webServiceAutoStart = true) }
                     }
-                    WebService.startForeground(context)
+                    WebService.start(context)
                 } else {
                     _effects.tryEmit(MyEffect.RequestLocalNetworkPermission)
                 }
@@ -107,7 +107,7 @@ class MyViewModel(application: Application) : BaseViewModel(application), KoinCo
                 viewModelScope.launch {
                     otherSettingsGateway.update { it.copy(webServiceAutoStart = true) }
                 }
-                WebService.startForeground(context)
+                WebService.start(context)
             }
         }
     }

@@ -47,7 +47,12 @@ class WebService : BaseService() {
         var hostAddress = ""
 
         fun start(context: Context) {
-            context.startService<WebService>()
+            try {
+                context.startService<WebService>()
+            } catch (blocked: IllegalStateException) {
+                blocked.printOnDebug()
+                FlowEventBus.post(EventBus.WEB_SERVICE, "")
+            }
         }
 
         fun startForeground(context: Context) {
@@ -59,13 +64,11 @@ class WebService : BaseService() {
             context.stopService<WebService>()
         }
 
-        fun serve() {
-            appCtx.startService<WebService> {
-                action = "serve"
-            }
-        }
     }
 
+    // Read once per service instance. Settings changes restart the service.
+    override val requiresForeground by lazy { otherSettingsGateway.currentSettings.webServicePersistent }
+    @Volatile private var destroyed = false
     private val useWakeLock = appCtx.getPrefBoolean(PreferKey.webServiceWakeLock, false)
     private val wakeLock: PowerManager.WakeLock by lazy {
         powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "legado:WebService")
@@ -148,24 +151,23 @@ class WebService : BaseService() {
                 stopSelf()
             }
             "copyHostAddress" -> sendToClip(hostAddress)
-            "serve" -> if (useWakeLock) {
-                wakeLock.acquire()
-                wifiLock?.acquire()
-            }
-
             else -> upWebServer()
         }
-        return super.onStartCommand(intent, flags, startId)
+        val result = super.onStartCommand(intent, flags, startId)
+        return if (requiresForeground) result else START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        destroyed = true
+        isRun = false
+        hostAddress = ""
+        if (requiresForeground) stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
         if (useWakeLock) {
-            wakeLock.release()
-            wifiLock?.release()
+            if (wakeLock.isHeld) wakeLock.release()
+            wifiLock?.takeIf { it.isHeld }?.release()
         }
         networkChangedListener.unRegister()
-        isRun = false
         ktorServer?.stop()
         postEvent(EventBus.WEB_SERVICE, "")
         FlowEventBus.post(EventBus.WEB_SERVICE, "")
@@ -228,6 +230,7 @@ class WebService : BaseService() {
      * 本服务已改用 specialUse，仍按此约束编码以免将来回退类型时复发。
      */
     override fun startForegroundNotification() {
+        if (!requiresForeground || destroyed) return
         val notification = buildNotification()
         if (postForegroundNotification(NotificationId.WebService, notification, specialUseType)) return
         // 系统拒绝进入前台（如后台启动受限）。无法以前台服务存活，主动退出并把状态回传给 UI。
@@ -239,7 +242,9 @@ class WebService : BaseService() {
 
     private fun buildNotification(): Notification {
         val builder = NotificationCompat.Builder(this, AppConst.channelIdWeb)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
             .setSmallIcon(R.drawable.ic_web_service_noti)
             .setOngoing(true)
             .setContentTitle(getString(R.string.web_service))

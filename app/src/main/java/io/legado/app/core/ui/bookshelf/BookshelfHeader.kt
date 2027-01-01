@@ -95,6 +95,11 @@ internal data class BookshelfHeaderBook(
     val author: String,
     val cover: String?,
     val origin: String?,
+    val chapter: String = "",
+    val progress: Float = 0f,
+    val unread: Boolean = false,
+    val locked: Boolean = false,
+    val length: Int = 0,
 )
 
 @Composable

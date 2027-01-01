@@ -110,6 +110,10 @@ class OtherConfigViewModel(
                 updateOtherSetting { it.copy(autoClearExpired = intent.value) }
             is OtherConfigIntent.ShowAddToShelfAlertChanged ->
                 updateOtherSetting { it.copy(showAddToShelfAlert = intent.value) }
+            is OtherConfigIntent.WebServicePersistentChanged ->
+                updateOtherSetting(onSuccess = { _effects.tryEmit(OtherConfigEffect.RestartWebService) }) {
+                    it.copy(webServicePersistent = intent.value)
+                }
             is OtherConfigIntent.WebServiceWakeLockChanged ->
                 updateOtherSetting { it.copy(webServiceWakeLock = intent.value) }
             is OtherConfigIntent.BlockSourceBrowserChanged ->
@@ -355,6 +359,7 @@ private fun OtherSettings.toUiState(current: OtherConfigUiState): OtherConfigUiS
         replaceEnableDefault = replaceEnableDefault,
         autoClearExpired = autoClearExpired,
         showAddToShelfAlert = showAddToShelfAlert,
+        webServicePersistent = webServicePersistent,
         webServiceWakeLock = webServiceWakeLock,
         blockSourceBrowser = blockSourceBrowser,
         sourceEditMaxLine = sourceEditMaxLine,

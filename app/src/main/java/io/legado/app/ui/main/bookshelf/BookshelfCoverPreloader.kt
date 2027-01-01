@@ -329,6 +329,7 @@ class BookshelfCoverPreloader(
         } else {
             settings.bookshelfLayoutModePortrait
         }
+        if (layoutMode == 2) return FirstScreenLayout(grid = false, coverWidthDp = 96, limit = 3)
         val grid = layoutMode != 0
         val configuredColumns = if (!grid) {
             1

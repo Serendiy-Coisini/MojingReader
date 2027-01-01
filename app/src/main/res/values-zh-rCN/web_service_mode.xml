@@ -1,0 +1,4 @@
+<resources>
+    <string name="web_service_persistent">Web 服务后台常驻</string>
+    <string name="web_service_persistent_summary">开启后显示常驻通知。关闭后不显示通知，系统可能回收后台服务。切换时会重启正在运行的 Web 服务。</string>
+</resources>

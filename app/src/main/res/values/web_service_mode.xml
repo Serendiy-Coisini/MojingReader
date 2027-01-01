@@ -1,0 +1,4 @@
+<resources>
+    <string name="web_service_persistent">Keep Web service running in background</string>
+    <string name="web_service_persistent_summary">Show a persistent notification while serving. When off, Android may stop background access. Changing this restarts an active Web service.</string>
+</resources>

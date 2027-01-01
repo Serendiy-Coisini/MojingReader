@@ -17,6 +17,7 @@ data class OtherSettings(
     val autoClearExpired: Boolean = true,
     val showAddToShelfAlert: Boolean = true,
     val showMangaUi: Boolean = true,
+    val webServicePersistent: Boolean = false,
     val webServiceWakeLock: Boolean = false,
     val sourceEditMaxLine: Int = Int.MAX_VALUE,
     val webPort: Int = 1122,

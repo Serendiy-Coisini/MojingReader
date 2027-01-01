@@ -1,0 +1,12 @@
+<resources>
+    <string name="shelf_depth">立体书架</string>
+    <string name="shelf_tint">书脊跟随封面取色</string>
+    <string name="shelf_locked">私密书籍</string>
+    <string name="shelf_series">共 %1$d 卷</string>
+    <string name="shelf_prev">上一本</string>
+    <string name="shelf_next">下一本</string>
+    <string name="shelf_open">打开%1$s</string>
+    <string name="shelf_details">查看详情</string>
+    <string name="shelf_index">第 %1$d 项，共 %2$d 项</string>
+    <string name="shelf_choose">选中书籍</string>
+</resources>
