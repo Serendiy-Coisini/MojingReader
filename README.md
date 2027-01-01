@@ -16,6 +16,16 @@
 
 墨境从 0.1 开始独立发布，承接原项目 3.4.1。保留原应用 ID 和签名轮换记录，Android 13 起使用新签名，更早系统继续使用原签名。
 
+## 阅读字体
+
+从 0.2.1 起，在阅读设置中选择字体即可下载，已安装的字体和本地导入仍可使用。以下三款字体使用 SIL Open Font License 1.1。
+
+- [霞鹜文楷](https://github.com/lxgw/LxgwWenKai/blob/b3c80faad2a95745a1733ca96efabf3c169b3746/OFL.txt)
+- [思源黑体](https://github.com/adobe-fonts/source-han-sans/blob/a4f7cf94edfb9d7ffbdfc4841de276358bd7e0f2/LICENSE.txt)
+- [思源宋体](https://github.com/adobe-fonts/source-han-serif/blob/7889f11bf31170b5d092a083b357c8c8130f89e0/LICENSE.txt)
+
+方正盛世楷书由项目维护者另行授权提供，不适用上述开源字体许可。请保留本仓库的 `font-assets` 分支，以便已发布版本下载。
+
 ## 开发
 
 使用 JDK 21 和 Android SDK 37，克隆时加上 --recurse-submodules。执行以下命令准备界面依赖并构建统一版。
@@ -29,7 +39,7 @@ python scripts/prepare-ui-forks.py
 
 ## 来源与许可
 
-本项目基于 [原项目 3.4.1](https://github.com/Serendiy-Coisini/legado-loong-reader4.0/tree/v3.4.1)、[Legado with MD3](https://github.com/HapeLee/legado-with-MD3) 和 [阅读](https://github.com/gedoor/legado) 开发，延续 [GPL-3.0 许可](LICENSE)。详见[上游说明](docs/upstream-README.md)。
+本项目基于 [原项目 3.4.1](https://github.com/Serendiy-Coisini/MojingReader/tree/7798ea2a5e7b6c3fbd67ee69b4b0fdb4dd1b15db)、[Legado with MD3](https://github.com/HapeLee/legado-with-MD3) 和 [阅读](https://github.com/gedoor/legado) 开发，延续 [GPL-3.0 许可](LICENSE)。详见[上游说明](docs/upstream-README.md)。
 
 ## 用户协议与免责声明
 

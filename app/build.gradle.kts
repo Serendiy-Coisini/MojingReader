@@ -100,7 +100,7 @@ android {
         applicationId = "io.legato.kazusa"
         minSdk = 30
         targetSdk = 37
-        versionCode = System.getenv("COMMIT_NUMBER")?.toInt()?.let { 10013 + it.coerceAtLeast(1) } ?: 10013
+        versionCode = System.getenv("COMMIT_NUMBER")?.toInt()?.let { 10013 + it.coerceAtLeast(1) } ?: 10014
         versionName = System.getenv("APP_VERSION_NAME") ?: projectVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

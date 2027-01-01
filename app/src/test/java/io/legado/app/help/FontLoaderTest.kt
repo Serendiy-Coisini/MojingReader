@@ -19,6 +19,39 @@ import java.io.File
  * 让 UI 能提示“无法读取”而不是静默显示空列表。
  */
 class FontLoaderTest {
+    @Test
+    fun presetsUsePinnedSourcesWithDistinctNames() {
+        assertEquals(listOf("霞鹜文楷.ttf", "思源黑体.otf", "思源宋体.otf", "方正盛世楷书.ttf"),
+            downloadableFontPresets.map { it.fileName })
+        downloadableFontPresets.forEach { preset ->
+            assertTrue(isFontFileName(preset.fileName))
+            assertTrue(preset.sha256.matches(Regex("[a-f0-9]{64}")))
+            assertTrue(preset.revision.matches(Regex("[a-f0-9]{40}")))
+            assertTrue(preset.bytes > 100000)
+            val urls = buildFontDownloadUrls(preset)
+            assertTrue(urls.first().startsWith("https://raw.githubusercontent.com/"))
+            assertTrue(urls.all { it.contains(preset.repository) && it.contains(preset.revision) && it.endsWith(preset.path) })
+        }
+    }
+
+    @Test
+    fun invalidDownloadsNeverReplaceTheInstalledFont() {
+        val dir = tempFolder.newFolder()
+        val file = File(dir, "test.ttf").apply { writeText("original") }
+        val data = ByteArray(100001).apply { this[1] = 1 }
+        val sha = java.security.MessageDigest.getInstance("SHA-256").digest(data)
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        for (bad in listOf(data.copyOf(100000), data.copyOf(100002), data.clone().apply { this[80] = 1 })) {
+            org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+                installPresetFont(file, bad.inputStream(), data.size.toLong(), sha)
+            }
+            assertEquals("original", file.readText())
+            assertEquals(1, dir.listFiles()!!.size)
+        }
+        installPresetFont(file, data.inputStream(), data.size.toLong(), sha)
+        org.junit.Assert.assertArrayEquals(data, file.readBytes())
+    }
+
 
     @get:Rule
     val tempFolder = TemporaryFolder()

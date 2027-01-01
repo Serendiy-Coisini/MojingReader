@@ -13,6 +13,10 @@ import io.legado.app.utils.listFileDocs
 import io.legado.app.utils.treeChildren
 import okhttp3.Request
 import java.io.File
+import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.security.MessageDigest
 
 private val fontFileRegex = Regex("(?i).*\\.(ttf|otf|ttc)")
 private val bundledUiOnlyFonts = setOf("number.ttf")
@@ -21,39 +25,61 @@ private val bundledUiOnlyFonts = setOf("number.ttf")
 data class DownloadableFontPreset(
     val displayName: String,
     val fileName: String,
-    val remoteFileName: String,
+    val repository: String,
+    val revision: String,
+    val path: String,
     val sizeLabel: String,
+    val bytes: Long,
+    val sha256: String,
 )
 
 val downloadableFontPresets: List<DownloadableFontPreset> = listOf(
     DownloadableFontPreset(
+        displayName = "霞鹜文楷",
+        fileName = "霞鹜文楷.ttf",
+        repository = "lxgw/LxgwWenKai",
+        revision = "b3c80faad2a95745a1733ca96efabf3c169b3746",
+        path = "fonts/TTF/LXGWWenKai-Regular.ttf",
+        sizeLabel = "25.9 MB",
+        bytes = 25937144L,
+        sha256 = "9fe0868ce1910bfab748506c4d01015f257a1bcbc4ef08658b1744a6548ddc90",
+    ),
+    DownloadableFontPreset(
+        displayName = "思源黑体",
+        fileName = "思源黑体.otf",
+        repository = "adobe-fonts/source-han-sans",
+        revision = "a4f7cf94edfb9d7ffbdfc4841de276358bd7e0f2",
+        path = "SubsetOTF/CN/SourceHanSansCN-Regular.otf",
+        sizeLabel = "8.4 MB",
+        bytes = 8429224L,
+        sha256 = "e2bc8a2e7f37474b774fff8db758681ece40bb6947a90d571bce9dd60671a8e4",
+    ),
+    DownloadableFontPreset(
+        displayName = "思源宋体",
+        fileName = "思源宋体.otf",
+        repository = "adobe-fonts/source-han-serif",
+        revision = "7889f11bf31170b5d092a083b357c8c8130f89e0",
+        path = "SubsetOTF/CN/SourceHanSerifCN-Regular.otf",
+        sizeLabel = "11.6 MB",
+        bytes = 11626108L,
+        sha256 = "3754ea669c530e2473354f8f6d9f79680a44d7e26ec7d00eeabee4a7e0753c5d",
+    ),
+    DownloadableFontPreset(
         displayName = "方正盛世楷书",
         fileName = "方正盛世楷书.ttf",
-        remoteFileName = "fangzheng_shengshi_kaishu.ttf",
-        sizeLabel = "5.2 MB",
-    ),
-    DownloadableFontPreset(
-        displayName = "微软雅黑",
-        fileName = "微软雅黑.ttf",
-        remoteFileName = "microsoft_yahei.ttf",
-        sizeLabel = "2.6 MB",
-    ),
-    DownloadableFontPreset(
-        displayName = "宋体",
-        fileName = "宋体.ttf",
-        remoteFileName = "simsun.ttf",
-        sizeLabel = "2.8 MB",
+        repository = "Serendiy-Coisini/MojingReader",
+        revision = "7b5be119311d02bf86752614b13827063cdf168b",
+        path = "fangzheng_shengshi_kaishu.ttf",
+        sizeLabel = "5.4 MB",
+        bytes = 5429000L,
+        sha256 = "c5c62728b4c29a4f5bb2f99bdf6d0de098f74c806ec3dec59047365846ff9aab",
     ),
 )
 
-private const val FONT_RAW_BASE =
-    "https://raw.githubusercontent.com/Serendiy-Coisini/legado-loong-reader4.0/font-assets"
-
-private fun buildFontDownloadUrls(remoteFileName: String): List<String> = listOf(
-    "https://gh-proxy.com/$FONT_RAW_BASE/$remoteFileName",
-    "https://cdn.jsdelivr.net/gh/Serendiy-Coisini/legado-loong-reader4.0@font-assets/$remoteFileName",
-    "$FONT_RAW_BASE/$remoteFileName",
-)
+internal fun buildFontDownloadUrls(preset: DownloadableFontPreset): List<String> = with(preset) {
+    val raw = "https://raw.githubusercontent.com/$repository/$revision/$path"
+    listOf(raw, "https://cdn.jsdelivr.net/gh/$repository@$revision/$path", "https://gh-proxy.com/$raw")
+}
 
 private fun isValidFontHeader(file: File): Boolean {
     if (!file.isFile || file.length() < 100_000L) return false
@@ -83,39 +109,47 @@ fun downloadPresetFont(context: Context, preset: DownloadableFontPreset): Result
         ReaderAndroidPaintFactory.clearTypefaceCache()
         return@runCatching FileDoc.fromUri(Uri.fromFile(target), false)
     }
-    val tempFile = File(dir, "${preset.fileName}.download.tmp")
-    var lastError: Throwable? = null
-    for (url in buildFontDownloadUrls(preset.remoteFileName)) {
+    var lastError: Exception? = null
+    for (url in buildFontDownloadUrls(preset)) {
         try {
-            tempFile.delete()
             val request = Request.Builder().url(url).build()
             okHttpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    error("HTTP ${response.code}")
-                }
-                response.body.byteStream().use { input ->
-                    tempFile.outputStream().use { output ->
-                        input.copyTo(output, 64 * 1024)
-                    }
-                }
+                check(response.code == 200) { "HTTP ${response.code}" }
+                installPresetFont(target, response.body.byteStream(), preset.bytes, preset.sha256)
             }
-            if (!isValidFontHeader(tempFile)) {
-                error("校验字体文件头失败")
-            }
-            target.delete()
-            if (!tempFile.renameTo(target)) {
-                tempFile.copyTo(target, overwrite = true)
-                tempFile.delete()
-            }
-            ReaderAndroidPaintFactory.clearTypefaceCache()
-            return@runCatching FileDoc.fromUri(Uri.fromFile(target), false)
-        } catch (e: Throwable) {
-            tempFile.delete()
+        } catch (e: Exception) {
             lastError = e
             AppLog.put("字体节点下载失败 ($url): ${e.localizedMessage}")
+            continue
         }
+        ReaderAndroidPaintFactory.clearTypefaceCache()
+        return@runCatching FileDoc.fromUri(Uri.fromFile(target), false)
     }
     throw (lastError ?: IllegalStateException("所有字体下载节点均不可达"))
+}
+
+internal fun installPresetFont(target: File, input: InputStream, bytes: Long, sha256: String) {
+    val temp = File.createTempFile("preset-", ".tmp", target.parentFile)
+    try {
+        val digest = MessageDigest.getInstance("SHA-256")
+        var remaining = bytes
+        temp.outputStream().buffered().use { output ->
+            val buffer = ByteArray(65536)
+            while (remaining > 0) {
+                val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                check(count > 0) { "字体文件不完整" }
+                digest.update(buffer, 0, count)
+                output.write(buffer, 0, count)
+                remaining -= count
+            }
+            check(input.read() == -1) { "字体文件超过预期大小" }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+        check(actual == sha256 && isValidFontHeader(temp)) { "字体文件校验失败" }
+        Files.move(temp.toPath(), target.toPath(), ATOMIC_MOVE)
+    } finally {
+        temp.delete()
+    }
 }
 
 /** 是否是受支持的字体文件名。 */
