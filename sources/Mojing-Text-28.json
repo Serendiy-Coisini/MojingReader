@@ -1,0 +1,1093 @@
+[
+  {
+    "bookSourceUrl": "https://book.qq.com#🎃",
+    "bookSourceName": "QQ阅读🎃",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 2,
+    "enabled": true,
+    "enabledExplore": false,
+    "header": "{\n  \"User-Agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/99.0.4844.74 Safari/537.36 Edg/99.0.1150.55\"\n}",
+    "loginUrl": "https://passport.yuewen.com/login.html?appid=1450000221&areaid=1&logintype=4&tabshow=1100&auto=0&ticket=1&returnurl=https://ubook.reader.qq.com/loginSuccess?returnUrl=https%3A%2F%2Fubook.reader.qq.com%2F",
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843110,
+    "respondTime": 91,
+    "weight": 10,
+    "searchUrl": "https://book.qq.com/api/booksearch/query?keyWord={{key}}&pageNo={{page}}&pageSize=10",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": ".bookList[*]",
+      "name": ".title",
+      "author": ".author",
+      "kind": ".category3Name",
+      "bookUrl": "$.bid##(\\d+)##https://book.qq.com/book-detail/$1##"
+    },
+    "ruleBookInfo": {
+      "name": "h1@text",
+      "author": "a.author@text",
+      "intro": "div.intro@text",
+      "kind": "a.tag@text",
+      "coverUrl": "a.book-cover img@src",
+      "tocUrl": "text.目录@href"
+    },
+    "ruleToc": {
+      "chapterList": "ul:nth-of-type(2)@li",
+      "chapterName": "span.name@text",
+      "chapterUrl": "a@href"
+    },
+    "ruleContent": {
+      "content": ".chapter-content@p@text"
+    }
+  },
+  {
+    "bookSourceUrl": "https://m.suixkan.com",
+    "bookSourceName": "随心看吧",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 3,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843112,
+    "respondTime": 132,
+    "weight": 0,
+    "searchUrl": "https://m.suixkan.com/s/1.html?keyword={{key}}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.v-list-item",
+      "name": ".v-title@text",
+      "author": ".v-author@text",
+      "kind": "tag.div.-1@text",
+      "bookUrl": "##=\"newWebView\\('([^']+)'##$1###",
+      "coverUrl": "img@src"
+    },
+    "ruleBookInfo": {
+      "tocUrl": "class.sumchapter@a@href"
+    },
+    "ruleToc": {
+      "chapterList": ".catalog_ls li a",
+      "chapterName": "text",
+      "chapterUrl": "href"
+    },
+    "ruleContent": {
+      "content": ".con@html"
+    }
+  },
+  {
+    "bookSourceUrl": "http://www.zhuishushenqi.com/nansheng",
+    "bookSourceName": "追书神器",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 4,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843108,
+    "respondTime": 155,
+    "weight": 0,
+    "searchUrl": "https://www.zhuishushenqi.com/search?val={{key}}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.book",
+      "name": "class.name@text",
+      "author": "class.author@tag.span.0@text",
+      "kind": "class.author@tag.span.2@text&&class.popularity@text##\\|.*",
+      "bookUrl": "a@href",
+      "coverUrl": "img@src",
+      "lastChapter": "class.popularity@text##.*\\|"
+    },
+    "ruleBookInfo": {
+      "intro": "class.content intro@textNodes",
+      "coverUrl": "class.book-info@img@src",
+      "lastChapter": "class.chapter-list clearfix@tag.li.0@a@text"
+    },
+    "ruleToc": {
+      "chapterList": "id.J_chapterList@li@a",
+      "chapterName": "text",
+      "chapterUrl": "href"
+    },
+    "ruleContent": {
+      "content": "class.inner-text@p@html"
+    }
+  },
+  {
+    "bookSourceUrl": "http://m.9191net.com",
+    "bookSourceName": "久久下载（下载）",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 5,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843113,
+    "respondTime": 288,
+    "weight": 0,
+    "searchUrl": "http://m.9191net.com/search.html?keywords={{key}}&submit=",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.block",
+      "name": "tag.h2@text",
+      "author": "author",
+      "bookUrl": "tag.a@href",
+      "coverUrl": "tag.a@img@src"
+    },
+    "ruleBookInfo": {
+      "name": "tag.h2@text",
+      "author": "tag.p@text##分类：.*\n状态：.*\n格式：.*\n大小：.*\n更新：.*\nRAR/ZIP.*|苹果端用户下载方式：.*",
+      "intro": "class.intro_info.0@html",
+      "kind": "tag.p!0@a@text"
+    },
+    "ruleToc": {
+      "chapterList": "class.ablum_read",
+      "chapterName": "tag.a@text"
+    },
+    "ruleContent": {
+      "content": "class.downButton@title&&class.downButton@href"
+    }
+  },
+  {
+    "bookSourceUrl": "http://m.gulongbbs.com/wuxia#🎃",
+    "bookSourceName": "古龙武心",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 6,
+    "enabled": true,
+    "enabledExplore": false,
+    "loginUrl": "{\n  \"url\": \"null\"\n}",
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843109,
+    "respondTime": 331,
+    "weight": 0,
+    "searchUrl": "http://m.gulongbbs.com/index.php?m=search&c=index&a=init&typeid=1&siteid=1&q={{key}}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.c wrap@li",
+      "name": "h5@text",
+      "bookUrl": "tag.a.0@href",
+      "lastChapter": "class.adds@text##发布时间："
+    },
+    "ruleBookInfo": {
+      "name": "class.crumbs@tag.a.-1@text",
+      "author": "##作者：(.*?)&##$1###",
+      "tocUrl": "class.crumbs@tag.a.-1@href"
+    },
+    "ruleToc": {
+      "chapterList": "table@tr@td@a||class.list@li@a||tag.html",
+      "chapterName": "class.title@text||text",
+      "chapterUrl": "href"
+    },
+    "ruleContent": {
+      "content": "id.div_content@html||class.content@html##<!--内容关联投票-->|[\\s\\S]+?敬请关注 \"古龙武侠网\" 微信公众号|.*全面支持https访问",
+      "nextContentUrl": "text.下一页@href"
+    }
+  },
+  {
+    "bookSourceUrl": "http://wap.115wx.org#",
+    "bookSourceName": "欧诺文学",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "bookUrlPattern": "http://\\w+.wap.115wx.org/",
+    "customOrder": 7,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843111,
+    "respondTime": 333,
+    "weight": 0,
+    "searchUrl": "/search/,{\"charset\":\"UTF-8\",\"method\":\"POST\",\"body\":\"keyword={{key}}\"}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": ".book-li",
+      "name": "h4@text",
+      "author": ".book-author@text",
+      "kind": ".sk_b_span@text",
+      "bookUrl": "a@href",
+      "coverUrl": "img@src"
+    },
+    "ruleBookInfo": {
+      "name": "h3.0@text",
+      "author": ".aut a@text",
+      "intro": "❀{{@@.creat_time@text}}\n\n{{@@.book_desc@text}}",
+      "kind": "text.类别@text&&.state@text##类别：",
+      "coverUrl": "img.0@src",
+      "lastChapter": ".h3_rf a.0@text",
+      "tocUrl": "text.更多章节@href"
+    },
+    "ruleToc": {
+      "chapterList": ".mulu_uld li a",
+      "chapterName": "text##\\>",
+      "chapterUrl": "href"
+    },
+    "ruleContent": {
+      "content": "#rd-txt@p@text@js:result+'⭐'",
+      "nextContentUrl": "@js:\nif (result.indexOf(\"next.png\") > -1) {\n\t\n\tcode = result.match(/eval\\(function(.*)\\);/)[0]\n\tcode = code.replace(/u[0-9a-f]{10,}/, 'uData')\n\teval(code)\n\t\t\n\tif(!uData.match('_')) {\n\t next = java.getElement(\"@@class.ud-link ud-link1@span@a\")\n\t uData = next.attr(\"href\")\n\t}\n\tuData\n}\n"
+    }
+  },
+  {
+    "bookSourceUrl": "http://www.wtzw.com#🎃",
+    "bookSourceName": "梧桐中文🎃",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 8,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843107,
+    "respondTime": 437,
+    "weight": 0,
+    "searchUrl": "http://www.wtzw.com/search-{{key}}.html?null",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.searchList@li",
+      "name": "class.sTit@text",
+      "author": "tag.a.2@text",
+      "bookUrl": "class.sTit@tag.a@href",
+      "coverUrl": "tag.img@src",
+      "lastChapter": "tag.a.3@text"
+    },
+    "ruleBookInfo": {
+      "name": "class.li_tit@tag.a@text",
+      "author": "class.sName@text",
+      "intro": "class.pWorkInformation@text",
+      "coverUrl": "class.w_pic@tag.img@src",
+      "lastChapter": "class.li_upDate@tag.a@text"
+    },
+    "ruleToc": {
+      "chapterList": "class.w_ulTxt w_ulTxt_3 clearfix@tag.li",
+      "chapterName": "tag.a@text",
+      "chapterUrl": "tag.a@href"
+    },
+    "ruleContent": {
+      "content": "class.article@html"
+    }
+  },
+  {
+    "bookSourceUrl": "https://www.bixiange.top",
+    "bookSourceName": "笔仙阁子（魔法）",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 9,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843111,
+    "respondTime": 580,
+    "weight": 0,
+    "searchUrl": "/e/search/indexpage.php,{\"charset\":\"GB2312\",\"method\":\"POST\",\"body\":\"keyboard={{key}}&show=title&classid=0\"}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": ".clearfix li",
+      "name": "img@alt",
+      "kind": ".tips span.1@text##大小：|时间：",
+      "bookUrl": ".cover a@href",
+      "coverUrl": "img@src"
+    },
+    "ruleBookInfo": {
+      "name": ".info-right@h1@text",
+      "author": ".descTip@p.1@span@text##作者：",
+      "intro": ".descInfo@p.0@html",
+      "kind": ".descTip@span.0:3@text##.*：",
+      "coverUrl": ".info-left@img.0@src",
+      "lastChapter": ".catalog@.clearfix@li.-1@a@text"
+    },
+    "ruleToc": {
+      "chapterList": "[class=\"clearfix\"]@li",
+      "chapterName": "a@text",
+      "chapterUrl": "a@href"
+    },
+    "ruleContent": {
+      "content": ".content@html"
+    }
+  },
+  {
+    "bookSourceUrl": "https://www.biquge365.net",
+    "bookSourceName": "🌸 笔 趣 阁◾️",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 10,
+    "enabled": true,
+    "enabledExplore": false,
+    "header": "{\r\n    \"User-Agent\": Mozilla/5.0 (Windows NT 5.2) AppleWebKit/534.30 (KHTML, like Gecko) Chrome/12.0.742.122 Safari/534.30\",\r\n    \"Accept-Language\":\"zh-CN,zh;q=0.9\"\r\n}",
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843113,
+    "respondTime": 645,
+    "weight": 50,
+    "searchUrl": "/s.php,{\"method\":\"POST\",\"body\":\"type=articlename&s={{key}}&submit=\"}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": ".search li!0",
+      "name": ".name a@text",
+      "author": ".zuo a@text",
+      "kind": ".lei a@text##\\[|\\]",
+      "bookUrl": ".name a@href",
+      "lastChapter": ".jie a@text"
+    },
+    "ruleBookInfo": {
+      "name": "h1@text",
+      "author": ".x1 a@text",
+      "intro": "div.x3@text",
+      "kind": ".x1.1@text##类型：",
+      "coverUrl": ".zhutu img@src",
+      "lastChapter": ".x2 a@text",
+      "tocUrl": "text.全部章节目录@href"
+    },
+    "ruleToc": {
+      "chapterList": ".info a",
+      "chapterName": "text",
+      "chapterUrl": "href"
+    },
+    "ruleContent": {
+      "content": "div.txt@text##biquge365.net，更新快，无弹窗！"
+    }
+  },
+  {
+    "bookSourceUrl": "https://www.damixs.info",
+    "bookSourceName": "大米小说",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 11,
+    "enabled": true,
+    "enabledExplore": false,
+    "header": "{\n  \"User-Agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/78.0.3904.108 Safari/537.36\"\n}",
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843111,
+    "respondTime": 649,
+    "weight": 0,
+    "searchUrl": "/search/,{\"charset\":\"UTF-8\\\"\",\"method\":\"POST\",\"body\":\"keyword={{key}}&searchtype=all&Submit=\"}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": ".col-md-10",
+      "name": "class.bookTitle@tag.a@text",
+      "author": "class.booktag@tag.a@text",
+      "bookUrl": "class.bookTitle@tag.a@href",
+      "lastChapter": "tag.p.2@tag.a@text"
+    },
+    "ruleBookInfo": {
+      "name": "class.bookTitle@text",
+      "author": "class.booktag@tag.a.0@text",
+      "intro": "class.text-muted.0@text",
+      "kind": "class.breadcrumb@tag.li.1@tag.a@text&&class.booktag@tag.span.2@text",
+      "coverUrl": "##bookIntro@img@src",
+      "lastChapter": "class.panel-body panel-chapterlist@class.col-md-4.0@tag.a.0@text"
+    },
+    "ruleToc": {
+      "chapterList": "class.col-md-3",
+      "chapterName": "tag.a@text",
+      "chapterUrl": "tag.a@href"
+    },
+    "ruleContent": {
+      "content": "tag.p!-1:-2@textNodes",
+      "nextContentUrl": "id.linkNext@href"
+    }
+  },
+  {
+    "bookSourceUrl": "http://www.26ks.cc",
+    "bookSourceName": "爱豆看书",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 12,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843102,
+    "respondTime": 762,
+    "weight": 0,
+    "searchUrl": "http://zhannei.baidu.com/cse/search?q={{key}}&s=11642734192889382556&entry=1",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.result f s0",
+      "name": "h3@text##(.*)\\(.*?\\)##$1###",
+      "author": "h3@text##.*\\((.*?)\\)##$1###",
+      "bookUrl": "tag.a.0@href",
+      "coverUrl": "img@src"
+    },
+    "ruleBookInfo": {
+      "name": "h1@text",
+      "author": "class.info@tag.p.0@a@text",
+      "intro": "id.intro@text"
+    },
+    "ruleToc": {
+      "chapterList": "id.list.0@dd@a",
+      "chapterName": "text",
+      "chapterUrl": "href"
+    },
+    "ruleContent": {
+      "content": "id.content@p!0@html"
+    }
+  },
+  {
+    "bookSourceUrl": "https://m.myxzm.com",
+    "bookSourceName": "蚂蚁文学",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 13,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843113,
+    "respondTime": 776,
+    "weight": 0,
+    "searchUrl": "https://m.myxzm.com/search/?q={{key}}&page={{page}}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.clearfix@li",
+      "name": "class.tit@text",
+      "author": "class.info@span@text",
+      "kind": "class.serial@text&&class.type@text",
+      "bookUrl": "class.tit@href",
+      "coverUrl": "class.pic lazy@img@src"
+    },
+    "ruleBookInfo": {
+      "name": "class.base clearfix@dd@h2@text",
+      "author": "class.info@tag.span.3@tag.a@text",
+      "intro": "class.intro@tag.p@text"
+    },
+    "ruleToc": {
+      "chapterList": "class.attentions@class.clearfix@li",
+      "chapterName": "tag.a@text",
+      "chapterUrl": "tag.a@href"
+    },
+    "ruleContent": {
+      "content": "class.content@html##《.*》 第.*章 .*免费试读"
+    }
+  },
+  {
+    "bookSourceUrl": "http://www.aixiawx.com/#嘚嘚21.0201",
+    "bookSourceName": "爱下书嘚",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 14,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843104,
+    "respondTime": 833,
+    "weight": 9,
+    "searchUrl": "http://www.aixiawx.com/modules/article/search.php?searchkey={{key}}&searchtype=articlename",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.grid@tag.tbody@tag.tr!0",
+      "name": "class.even.0@tag.a@text",
+      "author": "class.even.1@text",
+      "bookUrl": "class.even.0@tag.a@href",
+      "lastChapter": "class.odd.0@tag.a@text"
+    },
+    "ruleBookInfo": {
+      "name": "id.info@tag.h1@text",
+      "author": "id.info@tag.p.0@text##作    者：",
+      "intro": "id.intro@tag.p@text",
+      "coverUrl": "id.fmimg@tag.img@src",
+      "lastChapter": "id.info@tag.p.3@tag.a@text"
+    },
+    "ruleToc": {
+      "chapterList": "id.list@tag.dl@tag.dd!0:1:2:3:4:5:6:7:8",
+      "chapterName": "tag.a@text",
+      "chapterUrl": "tag.a@href"
+    },
+    "ruleContent": {
+      "content": "id.content@textNodes"
+    }
+  },
+  {
+    "bookSourceUrl": "https://m.xitongliu.cn",
+    "bookSourceName": "系统流小说网",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "bookUrlPattern": "https:\\/\\/m.xitongliu.cn\\/\\d{2}_\\d{5}\\/",
+    "customOrder": 15,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843103,
+    "respondTime": 855,
+    "weight": 0,
+    "searchUrl": "https://m.xitongliu.cn/search/,{\"charset\":\"UTF-8\",\"method\":\"POST\",\"body\":\"searchkey={{key}}\"}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "dl",
+      "name": "h3 a@text",
+      "author": ".book_other span:nth-of-type(1)@text",
+      "kind": "dt span@text",
+      "bookUrl": "h3 a@href",
+      "coverUrl": "img@data-original",
+      "lastChapter": ".book_other a@text"
+    },
+    "ruleBookInfo": {
+      "name": ".d_title h1@text",
+      "author": ".p_author a@text",
+      "intro": "更新时间：\n{{@@##uptime span@text}}\n简介：\n{{@@div.hm-scroll@text}}",
+      "kind": "##count li:nth-of-type(1) span@text",
+      "coverUrl": "##bookimg img@src",
+      "lastChapter": ".chaw li:nth-of-type(1) a@text"
+    },
+    "ruleToc": {
+      "chapterList": ".chaw_c a",
+      "chapterName": "text",
+      "chapterUrl": "href"
+    },
+    "ruleContent": {
+      "content": ".read-content p@text##系统流小说，|xitongliu.cn|如果您还没有登录请点击：【登录】，如果您还不是本站会员请点击：【注册】成为本站会员！|404 Not Found"
+    }
+  },
+  {
+    "bookSourceUrl": "http://www.xuankuge.com",
+    "bookSourceName": "玄幻小说",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "bookUrlPattern": "http://www.xuankuge.com/files/article/html/\\d+/\\d+/",
+    "customOrder": 16,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843116,
+    "respondTime": 955,
+    "weight": 10,
+    "searchUrl": "http://www.xuankuge.com/modules/article/search.php?s=7673184438602983814&s={{key}}&searchtype=articlename",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "id.sitebox@dl",
+      "name": "h3@a@text",
+      "author": "tag.dd.1@tag.span.0@text",
+      "kind": "class.uptime@text",
+      "bookUrl": "h3@a@href",
+      "coverUrl": "img@src",
+      "lastChapter": "tag.dd.2@tag.a@text"
+    },
+    "ruleBookInfo": {
+      "name": "class.booktitle@h1@text",
+      "author": "id.count@tag.span.0@text",
+      "intro": "id.bookintro@text",
+      "kind": "id.count@tag.span.3@text&&\nid.count@tag.span.2@text&&\nid.count@tag.span.1@text",
+      "coverUrl": "id.bookimg@img@src",
+      "lastChapter": "class.new@tag.a.0@text"
+    },
+    "ruleToc": {
+      "chapterList": "id.readerlist@li@a",
+      "chapterName": "text",
+      "chapterUrl": "href"
+    },
+    "ruleContent": {
+      "content": "id.content@textNodes##随机推荐："
+    }
+  },
+  {
+    "bookSourceUrl": "http://www.biquge001.com#🎃",
+    "bookSourceName": "笔趣阁🎃#30",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 17,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843110,
+    "respondTime": 1095,
+    "weight": 8,
+    "searchUrl": "http://www.biquge001.com/modules/article/search.php?searchkey={{key}}&page={{page}},{\"charset\":\"gbk\"}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.grid@tag.tr",
+      "name": "tag.td.0@tag.a@text",
+      "author": "tag.td.2@text",
+      "kind": "tag.td.4@text&&\ntag.td.5@text",
+      "bookUrl": "tag.td.0@tag.a@href",
+      "lastChapter": "tag.td.1@tag.a@text"
+    },
+    "ruleBookInfo": {
+      "name": "id.info@tag.h1@text",
+      "author": "id.info@tag.p.0@tag.a@text",
+      "intro": "id.intro@text",
+      "kind": "class.weizhi@tag.a.1@text&&\nid.info@tag.p.2@text##更新时间：",
+      "coverUrl": "id.fmimg@img@src",
+      "lastChapter": "id.info@tag.p.3@tag.a@text"
+    },
+    "ruleToc": {
+      "chapterList": "id.list@tag.dd",
+      "chapterName": "tag.a@text",
+      "chapterUrl": "tag.a@href"
+    },
+    "ruleContent": {
+      "content": "id.content@html##笔趣阁 最新永久.*相互转告，谢谢！"
+    }
+  },
+  {
+    "bookSourceUrl": "http://www.aixiashu.net",
+    "bookSourceName": "爱下书吧",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "bookUrlPattern": "https://www.aixiawx.com/\\d+/\\d+/",
+    "customOrder": 18,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843104,
+    "respondTime": 1111,
+    "weight": 9,
+    "searchUrl": "https://www.aixiaxsw.com/modules/article/search.php?searchkey={{key}}&searchtype=articlename",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.grid@tag.tbody@tag.tr!0",
+      "name": "class.even.0@tag.a@text",
+      "author": "class.even.1@text",
+      "bookUrl": "class.even.0@tag.a@href",
+      "coverUrl": "class.even.0@tag.a@href<js>\nvar id = result.match(/(\\d+)\\/?$/)[1];\nvar iid = parseInt(id/1000);\n'/files/article/image/'+iid+'/'+id+'/'+id+'s.jpg';\n</js>",
+      "lastChapter": "class.odd.0@tag.a@text##免费章节 |正文卷 |正文 |VIP章节 "
+    },
+    "ruleBookInfo": {
+      "name": "id.info@tag.h1@text",
+      "author": "id.info@tag.p.0@text##作    者：",
+      "intro": "id.intro@tag.p@text",
+      "kind": "[property=og:novel:update_time]@content&&\n[property=og:novel:category]@content&&\n[property=og:novel:status]@content",
+      "coverUrl": "[property=og:image]@content",
+      "lastChapter": "id.info@tag.p.3@tag.a@text##免费章节 |正文卷 |正文 |VIP章节 "
+    },
+    "ruleToc": {
+      "chapterList": "id.list@tag.dl@tag.dd!0:1:2:3:4:5:6:7:8",
+      "chapterName": "tag.a@text",
+      "chapterUrl": "tag.a@href"
+    },
+    "ruleContent": {
+      "content": "id.content@html"
+    }
+  },
+  {
+    "bookSourceUrl": "https://www.69shu.org",
+    "bookSourceName": "🎉 69书吧",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "bookUrlPattern": "https://www.69shu.org/book/\\d+/",
+    "customOrder": 19,
+    "enabled": true,
+    "enabledExplore": false,
+    "loginUrl": "{\n  \"url\": \"null\"\n}",
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843103,
+    "respondTime": 1127,
+    "weight": 0,
+    "searchUrl": "https://www.69shu.org/modules/article/search.php?searchkey={{key}}&submit=%CB%D1%CB%F7&page={{page}},{\"charset\":\"gbk\"}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.grid@tag.tr",
+      "name": "tag.td.0@tag.a@text",
+      "author": "tag.td.2@text",
+      "kind": "tag.td.4@text&&\ntag.td.5@text",
+      "bookUrl": "tag.td.0@tag.a@href",
+      "coverUrl": "tag.td.0@tag.a@href<js>\nvar id = result.match(/(\\d+)\\/?$/)[1];\nvar iid = parseInt(id/1000);\n'https://www.69shu.org/files/article/image/'+iid+'/'+id+'/'+id+'s.jpg';\n</js>",
+      "lastChapter": "tag.td.1@tag.a@text##免费章节 |正文卷 |正文 |VIP章节 "
+    },
+    "ruleBookInfo": {
+      "name": "id.info@h1@text##/.*",
+      "author": "id.info@h1@a@text",
+      "intro": "class.bookinfo_intro@text",
+      "kind": "class.update@text##.*（|\\）",
+      "coverUrl": "class.pic@img@src",
+      "lastChapter": "class.update@tag.a@text##免费章节 |正文卷 |正文 |VIP章节 "
+    },
+    "ruleToc": {
+      "chapterList": "class.chapterlist@tag.li",
+      "chapterName": "tag.a@text",
+      "chapterUrl": "tag.a@href"
+    },
+    "ruleContent": {
+      "content": "id.htmlContent@html||class.chapter-content@html##69书吧.*最新章节！"
+    }
+  },
+  {
+    "bookSourceUrl": "http://m.xiaxs.la",
+    "bookSourceName": "🍺 txt小说",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 20,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843114,
+    "respondTime": 1151,
+    "weight": 1007,
+    "searchUrl": "http://m.xiaxs.la/search.php?keyword={{key}}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.block",
+      "name": "h2@text",
+      "author": "tag.p.3@text",
+      "kind": "tag.p.2@text##分类：",
+      "bookUrl": "class.block_img@a@href",
+      "coverUrl": "class.block_img@img@src",
+      "lastChapter": "tag.p.4@text##最新章节："
+    },
+    "ruleBookInfo": {
+      "intro": "class.intro_info@text"
+    },
+    "ruleToc": {
+      "chapterList": "class.chapter.1@tag.li@a",
+      "chapterName": "text",
+      "chapterUrl": "href##^##http://m.xiaxs.la",
+      "nextTocUrl": "text.下一页@href"
+    },
+    "ruleContent": {
+      "content": "id.nr@text",
+      "nextContentUrl": "text.下一页@href"
+    }
+  },
+  {
+    "bookSourceUrl": "https://www.xiuzhent.com",
+    "bookSourceName": "修真堂吧",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 21,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843112,
+    "respondTime": 1170,
+    "weight": 0,
+    "searchUrl": "https://www.xiuzhent.com/modules/article/search.php,{\"charset\":\"gbk\",\"method\":\"POST\",\"body\":\"submit=%CB%D1%CB%F7&searchkey={{key}}\"}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": ".sj-list@li",
+      "name": "div.newlist-title.xb3@a@text",
+      "author": "div.newlist-zz.xb2@a@text",
+      "kind": "div.newlist-type@a@text",
+      "bookUrl": "div.newlist-title.xb3@a@href",
+      "lastChapter": "div.newlist-zj@a@text"
+    },
+    "ruleBookInfo": {
+      "name": "h2@text",
+      "author": ".xb6@a.link-instanted@text",
+      "intro": "p.xb12@text",
+      "kind": "span:nth-of-type(4)@a@text",
+      "coverUrl": "img@src",
+      "lastChapter": "span:nth-of-type(3)@a@text"
+    },
+    "ruleToc": {
+      "chapterList": "div:nth-of-type(5)@li.xl6",
+      "chapterName": "a@text",
+      "chapterUrl": "a@href"
+    },
+    "ruleContent": {
+      "content": "//div[@class=\"txt_tcontent\"]/text()"
+    }
+  },
+  {
+    "bookSourceUrl": "https://noveless.com",
+    "bookSourceName": "📥 书荒部落",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 22,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843103,
+    "respondTime": 1192,
+    "weight": 0,
+    "searchUrl": "https://noveless.com/page/{{page}}?s={{key}}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": ".excerpt",
+      "name": "a.1@text##精校全本\\s",
+      "author": "##作者.([^<\\s]+)##$1###",
+      "kind": "##类别.([^<\\s]+)##$1###@js:result.replace(/小说/g,\"\")",
+      "bookUrl": "a.1@href",
+      "coverUrl": "img@data-original"
+    },
+    "ruleBookInfo": {
+      "name": ".article-content h1@text",
+      "author": ".article-content code.0@text",
+      "intro": ".article-content p!-1:-2:-3@html##下载地址.##访问密码：noveless",
+      "kind": ".article-content code.1@text&&.article-meta li.0@text##类别.|小说|.*发布于\\s",
+      "coverUrl": ".figure img@src",
+      "tocUrl": ".downlink a@href"
+    },
+    "ruleToc": {
+      "chapterList": "h1",
+      "chapterName": "text##精校全本\\s"
+    },
+    "ruleContent": {
+      "content": "@js:content=java.getString(\".plus_l li:not(:has(span))@html\",false)+'<br> ━ 长按选择浏览器打开下载 ━ <br>'+java.getElements(\".list a\")\n.toArray()\n.map(a => '【' + a.text() + '】' + a.attr('href'))\n.join('\\n');"
+    }
+  },
+  {
+    "bookSourceUrl": "https://www.56zw.com已整理",
+    "bookSourceName": "五六中文",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "bookUrlPattern": "https://www.56zw.com/\\d+_\\d+已校验",
+    "customOrder": 23,
+    "enabled": true,
+    "enabledExplore": false,
+    "loginUrl": "{\n  \"url\": \"null\"\n}",
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843112,
+    "respondTime": 1296,
+    "weight": 0,
+    "searchUrl": "https://www.56zw.com/modules/article/search.php?searchkey={{key}}&searchtype=articlename&page={{page}},{\"charset\":\"gbk\"}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.grid@id.nr",
+      "name": "tag.td.0@tag.a@text",
+      "author": "tag.td.2@text",
+      "kind": "tag.td.4@text",
+      "bookUrl": "tag.td.0@tag.a@href",
+      "coverUrl": "tag.td.0@tag.a@href<js>\nvar id = result.match(/(\\d+)\\/?$/)[1];\nvar iid = parseInt(id/1000);\n'https://www.56zw.com/files/article/image/'+iid+'/'+id+'/'+id+'s.jpg';\n</js>",
+      "lastChapter": "tag.td.1@tag.a@text##免费章节 |正文卷 |正文 |VIP章节 |卷1"
+    },
+    "ruleBookInfo": {
+      "name": "id.info@h1@text",
+      "author": "id.info@tag.p.0@text",
+      "intro": "id.intro@text",
+      "kind": "id.info@tag.p.2@text##更新时间：",
+      "coverUrl": "id.pic@img@src",
+      "lastChapter": "id.info@tag.p.3@a@text##免费章节 |正文卷 |正文 |VIP章节 |卷1"
+    },
+    "ruleToc": {
+      "chapterList": "id.list@tag.dd",
+      "chapterName": "tag.a@text",
+      "chapterUrl": "tag.a@href"
+    },
+    "ruleContent": {
+      "content": "id.content@html##顶点小说.*最新章节！|一秒記住.*提供精彩小说。"
+    }
+  },
+  {
+    "bookSourceUrl": "https://www.biquge99.cc",
+    "bookSourceName": "笔趣阁 99",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "bookUrlPattern": "https://www.biquge99.cc/book/\\d+/",
+    "customOrder": 24,
+    "enabled": true,
+    "enabledExplore": false,
+    "header": "{\n  \"User-Agent\": \"Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/47.0.2526.73 Safari/537.36\"\n}",
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843110,
+    "respondTime": 1305,
+    "weight": 500,
+    "searchUrl": "https://www.biquge99.cc/s.php?ie=gbk&q={{key}}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.bookbox",
+      "name": "class.bookname@tag.a@text##\\（.*|\\(.*|免费阅读|全文.*阅读|最新章节|笔趣阁|小说",
+      "author": "class.author@text##作者：|<",
+      "kind": "class.cat@text##分类：",
+      "bookUrl": "class.bookname@tag.a@href",
+      "coverUrl": "class.bookimg@tag.img.0@src",
+      "lastChapter": "class.update@tag.a@text##免费章节 |正文卷 |正文 |VIP章节 |百度搜索.*"
+    },
+    "ruleBookInfo": {
+      "name": "class.info@h1@text##\\（.*|\\(.*|免费阅读|全文.*阅读|最新章节|笔趣阁|小说",
+      "author": "class.info@class.small@tag.span.0@text##作者：",
+      "intro": "class.intro@text##简介：",
+      "kind": "class.info@class.small@tag.span.4@text&&\nclass.info@class.small@tag.span.2@text&&\nclass.info@class.small@tag.span.1@text##分类：|状态：|更新时间：",
+      "coverUrl": "class.cover@img@src",
+      "lastChapter": "class.info@class.small@tag.span.5@a@text##免费章节 |正文卷 |正文 |VIP章节 |百度搜索.*"
+    },
+    "ruleToc": {
+      "chapterList": "class.listmain@tag.dd@tag.a",
+      "chapterName": "text",
+      "chapterUrl": "href"
+    },
+    "ruleContent": {
+      "content": "id.content@textNodes##请记住本书.*cc"
+    }
+  },
+  {
+    "bookSourceUrl": "https://m.ltxs520.org",
+    "bookSourceName": "五角小说",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 25,
+    "enabled": true,
+    "enabledExplore": false,
+    "loginUrl": "https://m.ltxs520.org/",
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843114,
+    "respondTime": 1429,
+    "weight": 9,
+    "searchUrl": "https://m.xiaxs.la/search.php?keyword={{key}}&submit=",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.block",
+      "name": "class.block_txt@tag.h2@text",
+      "author": "class.block_txt@tag.p@text##分类：.*|最新章节：.*",
+      "bookUrl": "tag.a@href",
+      "coverUrl": "tag.img@src",
+      "lastChapter": "class.block_txt@tag.p@text##\n\n分类：.*\n作者：.*|最新章节："
+    },
+    "ruleBookInfo": {
+      "name": "class.block_txt2@tag.h2@text",
+      "author": "class.block_txt2.0@tag.p@text##分类：.*\n状态：.*\n更新：.*\n最新：.*",
+      "intro": "class.intro_info@html##最新章节推荐地址：.*"
+    },
+    "ruleToc": {
+      "chapterList": "class.chapter@tag.li",
+      "chapterName": "tag.a@text",
+      "chapterUrl": "tag.a@href",
+      "nextTocUrl": "text.下一页@href"
+    },
+    "ruleContent": {
+      "content": "id.nr1@html##第.*章 .*(第.*/.*页).*|最新网址：.*|（本章未完，请点击下一页继续阅读）",
+      "nextContentUrl": "text.下一页@href"
+    }
+  },
+  {
+    "bookSourceUrl": "https://m.xdawujiasu.com",
+    "bookSourceName": "⭐️落尘",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "customOrder": 26,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843104,
+    "respondTime": 1675,
+    "weight": 0,
+    "searchUrl": "/s.php,{\"charset\":\"gbk\",\"method\":\"POST\",\"body\":\"s={{key}}&type=articlename\"}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": ".line",
+      "name": ".blue@text",
+      "author": "//*[not(@class='blue')]/text()##\\[.*\\]|\\/",
+      "kind": "##\\[(.*)\\]##$1##",
+      "bookUrl": ".blue@href"
+    },
+    "ruleBookInfo": {
+      "name": ".block_txt2@h2@text",
+      "author": ".block_txt2@a.0@text",
+      "intro": ".intro_info@text",
+      "kind": ".block_txt2@a.1@text",
+      "lastChapter": ".block_txt2@a.2@text",
+      "tocUrl": "text.完整目录@href"
+    },
+    "ruleToc": {
+      "chapterList": ".chapter li a",
+      "chapterName": "text",
+      "chapterUrl": "href",
+      "nextTocUrl": "@js:\nvar n=result.match(/\\/(\\d+)页/)[1];\nbaseUrl=baseUrl.replace(/(.+)\\//,'$1');\nvar list=[];\nfor(var i=2;i<=n;i++){list.push(baseUrl+\"_\"+i+\"/\");}\nlist"
+    },
+    "ruleContent": {
+      "content": "##nr1@textNodes",
+      "nextContentUrl": "text.下 页@href||text.下一页@href"
+    }
+  },
+  {
+    "bookSourceUrl": "http://www.shengxuxu.net#",
+    "bookSourceName": "圣墟小说",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "bookUrlPattern": "http.*shengxuxu.net/book_\\d+/",
+    "customOrder": 27,
+    "enabled": true,
+    "enabledExplore": false,
+    "header": "{\"User-Agent\": \"Mozilla/5.0 (Linux; Android 9) Mobile Safari/537.36\"}",
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843116,
+    "respondTime": 1818,
+    "weight": 10,
+    "searchUrl": "/search.html?/,{\"method\":\"POST\",\"body\":\"searchkey={{key}}\"}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": ".librarylist li ",
+      "name": ".info span:nth-child(1)@text ##.*《|》.*",
+      "author": ".info span:nth-child(2)@text",
+      "kind": ".info span:nth-child(3) a@text",
+      "bookUrl": "a:nth-child(1)@href",
+      "lastChapter": ".last@text"
+    },
+    "ruleBookInfo": {
+      "name": "@get:{n}",
+      "author": "@get:{a}",
+      "intro": "@get:{i}",
+      "kind": "@get:{k}",
+      "coverUrl": "@get:{c}",
+      "lastChapter": "@get:{l}"
+    },
+    "ruleToc": {
+      "chapterList": ".dirlist@li",
+      "chapterName": "a@text",
+      "chapterUrl": "a@href",
+      "nextTocUrl": "option@value||text.下一页@href"
+    },
+    "ruleContent": {
+      "content": ".content@html",
+      "nextContentUrl": "text.下一页@href"
+    }
+  },
+  {
+    "bookSourceUrl": "http://www.kptxt.com#🎃",
+    "bookSourceName": "靠谱小说🎃",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "bookUrlPattern": "http://www.kptxt.com/.+A-Za-z/\\d*.html",
+    "customOrder": 28,
+    "enabled": true,
+    "enabledExplore": false,
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843110,
+    "respondTime": 1912,
+    "weight": 8,
+    "searchUrl": "http://www.kptxt.com/search.php?keyword={{key}}&submit=,{\"charset\":\"gbk\"}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": "class.book",
+      "name": "class.name@tag.a@text",
+      "bookUrl": "class.name@tag.a@href",
+      "coverUrl": "class.cover@tag.img@src"
+    },
+    "ruleBookInfo": {
+      "name": "id.submenu@tag.a.2@text",
+      "intro": "id.jj@tag.p@text",
+      "coverUrl": "class.fm@tag.img.0@src"
+    },
+    "ruleToc": {
+      "chapterList": "class.list-item@tag.li",
+      "chapterName": "tag.a@text",
+      "chapterUrl": "tag.a@href"
+    },
+    "ruleContent": {
+      "content": "class.chapter@textNodes"
+    }
+  },
+  {
+    "bookSourceUrl": "http://wap.80zw.la",
+    "bookSourceName": "八零小说",
+    "bookSourceGroup": "精选校验",
+    "bookSourceType": 0,
+    "bookUrlPattern": "http://wap.80zw.la/\\d+/",
+    "customOrder": 29,
+    "enabled": true,
+    "enabledExplore": false,
+    "header": "{\"User-Agent\":\"@js:JSON.stringify({\\\"referer\\\":baseUrl})\"}",
+    "loginUrl": "http://wap.80zw.la/login.php",
+    "bookSourceComment": "",
+    "lastUpdateTime": 1798483843117,
+    "respondTime": 2427,
+    "weight": 10,
+    "searchUrl": "/modules/article/search.php,{\"method\":\"POST\",\"body\":\"s=&searchkey={{key}}&submit=\"}",
+    "ruleExplore": {},
+    "ruleSearch": {
+      "bookList": ".line",
+      "name": "a@text",
+      "author": "p@ownText##\\[.*]\\/",
+      "kind": "p@ownText##\\[|\\].*",
+      "bookUrl": "a@href"
+    },
+    "ruleBookInfo": {
+      "name": ".block_txt2@h2@text",
+      "author": ".block_txt2@p[2]@text",
+      "intro": ".intro_info@text##(^|[。！？]+[”」）】]?)##$1<br>@js:result.replace(/.*推荐给你的朋友！|八零电子书.*|【展开】.*|更多.*TXT.*/g,\"\")",
+      "kind": ".block_txt2@p[3]@a@text",
+      "coverUrl": ".block_img2@img@onerror",
+      "lastChapter": ".block_txt2@p[6]@a@text",
+      "tocUrl": "text.查看更多章节@href"
+    },
+    "ruleToc": {
+      "chapterList": ".book_last dd a",
+      "chapterName": "text",
+      "chapterUrl": "href",
+      "nextTocUrl": "option@value"
+    },
+    "ruleContent": {
+      "content": "##nr1@html",
+      "nextContentUrl": "text.下一页@href"
+    }
+  }
+]
